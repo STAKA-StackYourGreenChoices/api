@@ -17,6 +17,7 @@ describe('OwnershipService (unit)', () => {
       updateMany: jest.fn(),
     },
     order: { findFirst: jest.fn() },
+    productVariant: { findMany: jest.fn() },
     ownershipClaim: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -81,6 +82,7 @@ describe('OwnershipService (unit)', () => {
 
   describe('claimByOrder', () => {
     it('verifies instantly from a paid order with the product SKU', async () => {
+      prisma.productVariant.findMany.mockResolvedValue([]);
       prisma.order.findFirst.mockResolvedValue({ id: 'order-1' });
 
       await service.claimByOrder('card-1', shopper);
@@ -90,7 +92,7 @@ describe('OwnershipService (unit)', () => {
           where: {
             userId: 'user-1',
             status: 'PAID',
-            items: { some: { sku: 'SKU-1' } },
+            items: { some: { sku: { in: ['SKU-1'], mode: 'insensitive' } } },
           },
         }),
       );
@@ -107,7 +109,33 @@ describe('OwnershipService (unit)', () => {
       });
     });
 
+    it('matches any variant SKU or shop code of the product', async () => {
+      prisma.productVariant.findMany.mockResolvedValue([
+        { sku: 'SKU-1', aliases: [] },
+        { sku: 'SKU-1-L', aliases: [{ code: 'MYN-42' }] },
+      ]);
+      prisma.order.findFirst.mockResolvedValue({ id: 'order-1' });
+
+      await service.claimByOrder('card-1', shopper);
+
+      expect(prisma.order.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            items: {
+              some: {
+                sku: {
+                  in: ['SKU-1', 'SKU-1-L', 'MYN-42'],
+                  mode: 'insensitive',
+                },
+              },
+            },
+          }),
+        }),
+      );
+    });
+
     it('records nothing when no paid order matches', async () => {
+      prisma.productVariant.findMany.mockResolvedValue([]);
       prisma.order.findFirst.mockResolvedValue(null);
 
       await expect(
