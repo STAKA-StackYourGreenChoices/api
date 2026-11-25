@@ -119,3 +119,13 @@ export class ClaimDetailDto extends ClaimDto {
   })
   history!: ClaimDto[];
 }
+
+export class SignedLinkDto {
+  @ApiProperty({
+    description:
+      'Open this URL directly; it needs no token and stops working at expiresAt',
+  })
+  url!: string;
+
+  @ApiProperty() expiresAt!: Date;
+}
