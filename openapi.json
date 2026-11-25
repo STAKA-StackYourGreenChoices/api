@@ -1159,6 +1159,39 @@
         ]
       }
     },
+    "/claims/{id}/receipt/link": {
+      "get": {
+        "operationId": "ClaimsController_receiptLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A signed link to the receipt that works for 5 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedLinkDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ownership"
+        ]
+      }
+    },
     "/claims/{id}/approve": {
       "post": {
         "operationId": "ClaimsController_approve",
@@ -1321,6 +1354,9 @@
           },
           "404": {
             "description": "Not shared, or sharing was turned off"
+          },
+          "429": {
+            "description": "More than 60 requests in 60s from this IP; see Retry-After"
           }
         },
         "tags": [
@@ -3312,6 +3348,23 @@
           "user",
           "product",
           "history"
+        ]
+      },
+      "SignedLinkDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Open this URL directly; it needs no token and stops working at expiresAt"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
         ]
       },
       "RejectClaimDto": {
