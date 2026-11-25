@@ -16,6 +16,7 @@ import { OrdersModule } from './orders/orders.module';
 import { OwnershipModule } from './ownership/ownership.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProductsModule } from './products/products.module';
+import { PublicApiModule } from './public-api/public-api.module';
 import { SharingModule } from './sharing/sharing.module';
 import { StorageModule } from './storage/storage.module';
 import { DigitalCardsModule } from './digital-cards/digital-cards.module';
@@ -32,6 +33,7 @@ import { PointsModule } from './points/points.module';
     JobsModule,
     PrismaModule,
     StorageModule,
+    PublicApiModule,
     MailModule,
     HealthModule,
     OrdersModule,
