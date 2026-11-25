@@ -17,6 +17,7 @@ import { OwnershipModule } from './ownership/ownership.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProductsModule } from './products/products.module';
 import { SharingModule } from './sharing/sharing.module';
+import { StorageModule } from './storage/storage.module';
 import { DigitalCardsModule } from './digital-cards/digital-cards.module';
 import { UsersModule } from './users/users.module';
 import { AuditModule } from './audit/audit.module';
@@ -30,6 +31,7 @@ import { PointsModule } from './points/points.module';
     ConfigModule.forRoot({ isGlobal: true, cache: true }),
     JobsModule,
     PrismaModule,
+    StorageModule,
     MailModule,
     HealthModule,
     OrdersModule,
