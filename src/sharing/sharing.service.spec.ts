@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Role } from '../../generated/prisma';
-import { PrismaService } from '../prisma/prisma.service';
 import { PointsService } from '../points/points.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { newSlug, SharingService } from './sharing.service';
 
 describe('SharingService (unit)', () => {
@@ -92,11 +92,13 @@ describe('SharingService (unit)', () => {
       brandId: 'b',
       createdAt: new Date(),
       updatedAt: new Date(),
+      hidden: false,
       brand: {
         id: 'b',
         name: 'Brand',
         description: null,
         logoUrl: null,
+        websiteUrl: 'https://brand.example',
         createdAt: new Date(),
       },
       category: null,
@@ -113,6 +115,7 @@ describe('SharingService (unit)', () => {
         productId: 'p1',
         ownershipVerifiedAt: new Date(),
         product,
+        variant: null,
         user: { name: 'Demo User', deletedAt: null },
       },
       ...overrides,
@@ -127,6 +130,7 @@ describe('SharingService (unit)', () => {
       expect(tag.ownerFirstName).toBe('Demo');
       expect(JSON.stringify(tag)).not.toContain('User');
       expect(tag.verifiedBy).toBe('RECEIPT');
+      expect(tag.brandUrl).toBe('https://brand.example');
     });
 
     it('is gone once revoked', async () => {
