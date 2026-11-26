@@ -151,6 +151,27 @@ export class DigitalCardsService {
       : null;
   }
 
+  /** Owner-only settings on a card. Anyone else gets a 404. */
+  async update(
+    id: string,
+    requester: RequestUser,
+    changes: { showInWardrobe: boolean },
+  ): Promise<DigitalCardDto> {
+    const card = await this.prisma.digitalCard.findUnique({
+      where: { id },
+      select: { userId: true },
+    });
+    if (!card || card.userId !== requester.id) {
+      throw new NotFoundException(`Digital card ${id} not found`);
+    }
+    const updated = await this.prisma.digitalCard.update({
+      where: { id },
+      data: { showInWardrobe: changes.showInWardrobe },
+      include: cardInclude,
+    });
+    return this.presentOne(updated);
+  }
+
   private findExisting(userId: string, productId: string) {
     return this.prisma.digitalCard.findUnique({
       where: { userId_productId: { userId, productId } },
@@ -177,6 +198,7 @@ export class DigitalCardsService {
       product: presentProduct(card.product),
       variant: card.variant ? presentVariant(card.variant) : undefined,
       ownership: summarizeOwnership(claims, card.ownershipVerifiedAt),
+      showInWardrobe: card.showInWardrobe,
       share:
         card.shareLink && !card.shareLink.revokedAt
           ? { slug: card.shareLink.slug, createdAt: card.shareLink.createdAt }

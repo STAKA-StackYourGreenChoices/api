@@ -20,6 +20,11 @@ export class DigitalCardDto {
   })
   variant?: ProductVariantDto;
   @ApiProperty({ type: () => OwnershipDto }) ownership!: OwnershipDto;
+  @ApiProperty({
+    description:
+      'Whether the piece shows in the public wardrobe once it is verified',
+  })
+  showInWardrobe!: boolean;
   @ApiPropertyOptional({
     type: () => ShareLinkDto,
     description: 'Present while the card is publicly shared',
