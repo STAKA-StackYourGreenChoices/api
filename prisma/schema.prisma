@@ -331,6 +331,9 @@ model SustainabilityInfo {
   verifiedAt           DateTime?
   // Who verified the claims (e.g. a certification body). Only meaningful when verified is true.
   certifierName        String?
+  /// The certifier's certificate (private storage key), uploaded by the brand.
+  certificatePath      String?
+  certificateMimeType  String?
   updatedAt            DateTime  @updatedAt
 }
 
