@@ -1403,6 +1403,47 @@
         "tags": [
           "digital-cards"
         ]
+      },
+      "patch": {
+        "operationId": "DigitalCardsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDigitalCardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigitalCardDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "digital-cards"
+        ]
       }
     },
     "/digital-cards/{cardId}/ownership": {
@@ -1835,6 +1876,124 @@
           },
           "404": {
             "description": "Not shared, or sharing was turned off"
+          },
+          "429": {
+            "description": "More than 60 requests in 60s from this IP; see Retry-After"
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/me/wardrobe-share": {
+      "get": {
+        "operationId": "WardrobeShareController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeShareStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      },
+      "post": {
+        "operationId": "WardrobeShareController_share",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The live link; a new slug if sharing had been stopped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeShareDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No verified piece yet"
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      },
+      "delete": {
+        "operationId": "WardrobeShareController_stop",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "The link stops working"
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/public/wardrobes/{slug}": {
+      "get": {
+        "operationId": "PublicWardrobesController_findOne",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicWardrobeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not shared, or sharing was stopped"
+          },
+          "429": {
+            "description": "More than 60 requests in 60s from this IP; see Retry-After"
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/public/share-channels": {
+      "get": {
+        "operationId": "PublicWardrobesController_channels",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Values for the ?ch= parameter share buttons add to links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShareChannelDto"
+                  }
+                }
+              }
+            }
           },
           "429": {
             "description": "More than 60 requests in 60s from this IP; see Retry-After"
@@ -4455,6 +4614,10 @@
           "ownership": {
             "$ref": "#/components/schemas/OwnershipDto"
           },
+          "showInWardrobe": {
+            "type": "boolean",
+            "description": "Whether the piece shows in the public wardrobe once it is verified"
+          },
           "share": {
             "description": "Present while the card is publicly shared",
             "allOf": [
@@ -4469,7 +4632,20 @@
           "createdAt",
           "user",
           "product",
-          "ownership"
+          "ownership",
+          "showInWardrobe"
+        ]
+      },
+      "UpdateDigitalCardDto": {
+        "type": "object",
+        "properties": {
+          "showInWardrobe": {
+            "type": "boolean",
+            "description": "Show this piece in your public wardrobe (when verified)"
+          }
+        },
+        "required": [
+          "showInWardrobe"
         ]
       },
       "ClaimUserDto": {
@@ -4747,6 +4923,19 @@
           "sharedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "variant": {
+            "description": "The size/colour the owner has",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductVariantDto"
+              }
+            ]
+          },
+          "brandUrl": {
+            "type": "string",
+            "example": "https://terra.example",
+            "description": "The brand's website, for a “Shop” link"
           }
         },
         "required": [
@@ -4755,6 +4944,181 @@
           "ownerFirstName",
           "verifiedAt",
           "sharedAt"
+        ]
+      },
+      "WardrobeShareDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "k3Jd9QwZp2Lm",
+            "description": "Public path: /w/{slug}"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "createdAt"
+        ]
+      },
+      "WardrobeShareStatusDto": {
+        "type": "object",
+        "properties": {
+          "share": {
+            "description": "Present while the wardrobe is shared",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WardrobeShareDto"
+              }
+            ]
+          },
+          "canShare": {
+            "type": "boolean",
+            "description": "False until at least one piece is verified"
+          },
+          "verifiedPieces": {
+            "type": "number",
+            "description": "Verified pieces"
+          },
+          "visiblePieces": {
+            "type": "number",
+            "description": "Verified pieces that show in the public wardrobe"
+          }
+        },
+        "required": [
+          "canShare",
+          "verifiedPieces",
+          "visiblePieces"
+        ]
+      },
+      "WardrobeTotalsDto": {
+        "type": "object",
+        "properties": {
+          "pieces": {
+            "type": "number"
+          },
+          "brands": {
+            "type": "number"
+          },
+          "verifiedFigures": {
+            "type": "number",
+            "description": "Pieces whose sustainability figures a third party verified"
+          }
+        },
+        "required": [
+          "pieces",
+          "brands",
+          "verifiedFigures"
+        ]
+      },
+      "PublicWardrobePieceDto": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductDto"
+          },
+          "variant": {
+            "description": "The size/colour the owner has",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductVariantDto"
+              }
+            ]
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verifiedBy": {
+            "type": "string",
+            "enum": [
+              "ORDER_MATCH",
+              "RECEIPT"
+            ]
+          },
+          "tagSlug": {
+            "type": "string",
+            "description": "The piece's own public tag, when the owner shares it too"
+          },
+          "brandUrl": {
+            "type": "string",
+            "example": "https://terra.example",
+            "description": "The brand's website, for a “Shop” link"
+          }
+        },
+        "required": [
+          "product",
+          "verifiedAt"
+        ]
+      },
+      "PublicWardrobeDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "ownerFirstName": {
+            "type": "string",
+            "example": "Asha"
+          },
+          "sharingSince": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When this link was created"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/WardrobeTotalsDto"
+          },
+          "pieces": {
+            "description": "Verified pieces the owner shows, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicWardrobePieceDto"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "ownerFirstName",
+          "sharingSince",
+          "totals",
+          "pieces"
+        ]
+      },
+      "ShareChannelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "instagram",
+              "facebook",
+              "x",
+              "linkedin",
+              "pinterest",
+              "telegram",
+              "email",
+              "sms",
+              "qr",
+              "embed",
+              "copy",
+              "native",
+              "other"
+            ],
+            "description": "Value for the ?ch= query parameter"
+          },
+          "label": {
+            "type": "string",
+            "example": "WhatsApp"
+          }
+        },
+        "required": [
+          "id",
+          "label"
         ]
       },
       "Object": {
