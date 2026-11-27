@@ -14,13 +14,11 @@ import { join } from 'node:path';
 let container: StartedPostgreSqlContainer | undefined;
 
 export async function startTestDatabase(): Promise<StartedPostgreSqlContainer> {
+  // Always start fresh so every suite exercises the complete migration chain.
   container = await new PostgreSqlContainer('postgres:16-alpine')
     .withDatabase('test')
     .withUsername('test')
     .withPassword('test')
-    // Reuse keeps the container alive between local runs — a big speedup.
-    // Testcontainers ignores this in CI unless explicitly enabled.
-    .withReuse()
     .start();
 
   process.env.DATABASE_URL = container.getConnectionUri();

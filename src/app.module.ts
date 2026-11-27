@@ -16,6 +16,11 @@ import { ProductsModule } from './products/products.module';
 import { SharingModule } from './sharing/sharing.module';
 import { DigitalCardsModule } from './digital-cards/digital-cards.module';
 import { UsersModule } from './users/users.module';
+import { AuditModule } from './audit/audit.module';
+import { EventsModule } from './events/events.module';
+import { MeModule } from './me/me.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PointsModule } from './points/points.module';
 
 @Module({
   imports: [
@@ -31,6 +36,11 @@ import { UsersModule } from './users/users.module';
     SharingModule,
     UsersModule,
     AuthModule,
+    MeModule,
+    AuditModule,
+    EventsModule,
+    NotificationsModule,
+    PointsModule,
   ],
   controllers: [AppController],
   providers: [

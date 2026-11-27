@@ -32,7 +32,8 @@ createdb -O dev app
 ```
 
 - Swagger UI — `/docs`
-- Health — `/health` (checks the DB), `/health/live` (no dependencies)
+- Health (no token required) — `/health` (200 when the DB is reachable, 503
+  otherwise), `/health/live` (no dependencies)
 
 ## Scripts
 
@@ -47,8 +48,44 @@ createdb -O dev app
 | `pnpm migrate:deploy` | Apply existing migrations (what the server runs) |
 | `pnpm openapi:generate` | Regenerate `openapi.json` |
 
-`pnpm test:integration` and `pnpm test:e2e` exist and use a real PostgreSQL via
-Testcontainers, so they need Docker running. Nothing forces you to run them.
+CI runs lint, typechecking, unit tests, integration tests, and e2e tests on every
+push and pull request. It also regenerates `openapi.json` and rejects contract
+drift. Run `pnpm openapi:generate` before committing endpoint changes.
+
+`pnpm test:integration` and `pnpm test:e2e` use disposable PostgreSQL databases
+via Testcontainers, so they need Docker running. Migrations run before each
+database-backed suite. Test configuration supplies an ephemeral JWT secret and
+disables SMTP delivery; it does not use your development database or mail server.
+To check health routing without Docker, run
+`pnpm test:e2e --testPathPatterns=health.e2e-spec.ts`.
+
+## Environment secrets
+
+Only `.env.example` belongs in git. `.env` and all `.env.*` backups are ignored.
+Generate a private JWT secret for each environment instead of using the example
+value. The previously tracked `.env.bak` and `.env.before-ngrok` have been removed
+from the working tree; their old values still exist in git history and must be
+treated as compromised.
+
+After changing a local secret, restart the API. Deployment owners must also
+replace `JWT_SECRET` in every deployed environment that used an exposed value
+and restart those instances. Updating local `.env` does not rotate deployment
+secrets. Previously issued access tokens signed with the old secret will fail
+verification after rotation; stored refresh tokens have a separate lifecycle.
+
+## API v2 foundations (STA-21)
+
+This issue is split into two commits:
+
+1. Environment backup cleanup, public health checks, CI, and module scaffolds.
+2. Redis/BullMQ, Redis-backed authentication attempt limits, and trusted-proxy
+   client IP handling.
+
+`MeModule` is registered for the account endpoints coming in D2/D3 and currently
+exposes no routes. `EventsModule`, `PointsModule`, `NotificationsModule`, and
+`AuditModule` export injectable placeholder services. Import the corresponding
+module in consumers; the services intentionally have no methods or side effects
+until their feature branches define the contracts and implementations.
 
 ## Docker
 

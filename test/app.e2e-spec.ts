@@ -57,19 +57,17 @@ describe('API (e2e)', () => {
       .expect(200)
       .expect('Hello World!'));
 
-  it('GET /health/live is up without touching the database', () =>
+  it('GET /health/live is public without an access token', () =>
     request(app.getHttpServer())
       .get('/health/live')
-      .set('Authorization', `Bearer ${accessToken}`)
       .expect(200)
       .expect(({ body }) => {
         expect(body.status).toBe('ok');
       }));
 
-  it('GET /health reports ok with the database reachable', () =>
+  it('GET /health is public and reports ok with the database reachable', () =>
     request(app.getHttpServer())
       .get('/health')
-      .set('Authorization', `Bearer ${accessToken}`)
       .expect(200)
       .expect(({ body }) => {
         expect(body.status).toBe('ok');

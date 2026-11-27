@@ -1,6 +1,7 @@
 {
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": ".",
+  "setupFiles": ["<rootDir>/environment.ts"],
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "testTimeout": 180000,
