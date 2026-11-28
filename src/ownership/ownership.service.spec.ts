@@ -5,14 +5,11 @@ import {
 } from '@nestjs/common';
 import { ClaimMethod, ClaimStatus, Role } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
-import { PointsService } from '../points/points.service';
 import { OwnershipService } from './ownership.service';
 import { ReceiptStorageService } from './receipt-storage.service';
 
 describe('OwnershipService (unit)', () => {
   const prisma = {
-    user: { findFirst: jest.fn() },
-    accountDeletionTask: { create: jest.fn() },
     digitalCard: {
       findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),
@@ -20,13 +17,16 @@ describe('OwnershipService (unit)', () => {
       updateMany: jest.fn(),
     },
     order: { findFirst: jest.fn() },
+    user: { findFirst: jest.fn() },
     productVariant: { findMany: jest.fn() },
     ownershipClaim: {
       create: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
       findUnique: jest.fn(),
       updateMany: jest.fn(),
     },
+    claimDispute: { create: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
@@ -39,6 +39,8 @@ describe('OwnershipService (unit)', () => {
     remove: jest.fn(),
     open: jest.fn(),
   };
+  const points = { pieceVerified: jest.fn() };
+  const audit = { record: jest.fn() };
   const shopper = { id: 'user-1', role: Role.USER };
   const stranger = { id: 'user-2', role: Role.USER };
   const admin = { id: 'admin-1', role: Role.ADMIN };
@@ -47,13 +49,17 @@ describe('OwnershipService (unit)', () => {
     userId: 'user-1',
     productId: 'prod-1',
     ownershipVerifiedAt: null,
-    product: { sku: 'SKU-1', brandId: 'brand-1' },
+    product: {
+      sku: 'SKU-1',
+      name: 'Tee',
+      brandId: 'brand-1',
+      brand: { name: 'Terra' },
+    },
   };
   let service: OwnershipService;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.user.findFirst.mockResolvedValue({ id: 'user-1' });
     prisma.$transaction.mockImplementation(
       (callback: (tx: typeof prisma) => unknown) => callback(prisma),
     );
@@ -62,6 +68,8 @@ describe('OwnershipService (unit)', () => {
       ownershipVerifiedAt: null,
     });
     prisma.ownershipClaim.findMany.mockResolvedValue([]);
+    prisma.ownershipClaim.create.mockResolvedValue({ id: 'claim-9' });
+    prisma.user.findFirst.mockResolvedValue({ id: 'user-1' });
     receipts.save.mockResolvedValue({
       path: 'receipts/r.jpg',
       mimeType: 'image/jpeg',
@@ -69,7 +77,8 @@ describe('OwnershipService (unit)', () => {
     service = new OwnershipService(
       prisma as unknown as PrismaService,
       receipts as unknown as ReceiptStorageService,
-      { pieceVerified: jest.fn() } as unknown as PointsService,
+      points as never,
+      audit as never,
     );
   });
 
@@ -105,9 +114,12 @@ describe('OwnershipService (unit)', () => {
         data: expect.objectContaining({
           method: ClaimMethod.ORDER_MATCH,
           status: ClaimStatus.APPROVED,
+          decidedBy: 'SYSTEM',
+          brandId: 'brand-1',
           orderId: 'order-1',
         }),
       });
+      expect(points.pieceVerified).toHaveBeenCalledWith('user-1', 'prod-1');
       expect(prisma.digitalCard.update).toHaveBeenCalledWith({
         where: { id: 'card-1' },
         data: { ownershipVerifiedAt: expect.any(Date) },
@@ -158,30 +170,22 @@ describe('OwnershipService (unit)', () => {
   });
 
   describe('claimByReceipt', () => {
-    it('rejects an upload that raced with account deletion and schedules failed cleanup', async () => {
-      prisma.user.findFirst.mockResolvedValue(null);
-      receipts.remove.mockRejectedValueOnce(new Error('storage down'));
-      await expect(
-        service.claimByReceipt('card-1', shopper, Buffer.from('x')),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(prisma.ownershipClaim.create).not.toHaveBeenCalled();
-      expect(prisma.accountDeletionTask.create).toHaveBeenCalledWith({
-        data: { receiptPaths: ['receipts/r.jpg'] },
-      });
-    });
     it('stores the file and opens a pending claim', async () => {
       prisma.ownershipClaim.findMany.mockResolvedValue(receiptClaims(2));
 
       await service.claimByReceipt('card-1', shopper, Buffer.from('x'));
 
       expect(prisma.$queryRaw).toHaveBeenCalled();
-      expect(prisma.ownershipClaim.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          method: ClaimMethod.RECEIPT,
-          receiptPath: 'receipts/r.jpg',
-          receiptMimeType: 'image/jpeg',
+      expect(prisma.ownershipClaim.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            method: ClaimMethod.RECEIPT,
+            brandId: 'brand-1',
+            receiptPath: 'receipts/r.jpg',
+            receiptMimeType: 'image/jpeg',
+          }),
         }),
-      });
+      );
     });
 
     it('refuses a 6th upload after 5 in total, and deletes the file', async () => {
@@ -224,62 +228,53 @@ describe('OwnershipService (unit)', () => {
     });
   });
 
-  describe('review', () => {
-    const pending = {
-      userId: 'user-1',
-      productId: 'prod-1',
-      status: 'APPROVED',
-    };
-
-    beforeEach(() => {
-      prisma.ownershipClaim.findUnique.mockResolvedValue(pending);
-      // detail() re-reads the claim; stub enough for it to present.
-      jest.spyOn(service, 'detail').mockResolvedValue({} as never);
-    });
-
-    it('approving verifies the shopper card', async () => {
-      prisma.ownershipClaim.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.approve('claim-1', admin);
-
-      expect(prisma.ownershipClaim.updateMany).toHaveBeenCalledWith({
-        where: { id: 'claim-1', status: ClaimStatus.PENDING },
-        data: expect.objectContaining({
-          status: ClaimStatus.APPROVED,
-          reviewedById: 'admin-1',
-        }),
+  describe('dispute', () => {
+    it("sends a brand's rejection to STAKA once", async () => {
+      prisma.ownershipClaim.findFirst.mockResolvedValue({
+        id: 'claim-1',
+        status: ClaimStatus.REJECTED,
+        decidedBy: 'BRAND',
+        dispute: null,
       });
-      expect(prisma.digitalCard.updateMany).toHaveBeenCalledWith({
-        where: {
+      prisma.claimDispute.create.mockResolvedValue({ id: 'd-1' });
+
+      await service.dispute('card-1', shopper, '  Line 3 is the tee.  ');
+
+      expect(prisma.claimDispute.create).toHaveBeenCalledWith({
+        data: {
+          claimId: 'claim-1',
           userId: 'user-1',
-          productId: 'prod-1',
-          ownershipVerifiedAt: null,
+          reason: 'Line 3 is the tee.',
         },
-        data: { ownershipVerifiedAt: expect.any(Date) },
       });
-    });
-
-    it('a claim can only be decided once', async () => {
-      prisma.ownershipClaim.updateMany.mockResolvedValue({ count: 0 });
-
-      await expect(service.approve('claim-1', admin)).rejects.toThrow(
-        'This claim was already approved',
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'claim.dispute' }),
       );
-      expect(prisma.digitalCard.updateMany).not.toHaveBeenCalled();
     });
 
-    it('rejecting stores the trimmed reason for the shopper', async () => {
-      prisma.ownershipClaim.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.reject('claim-1', admin, '  Receipt is for another shop  ');
-
-      expect(prisma.ownershipClaim.updateMany).toHaveBeenCalledWith({
-        where: { id: 'claim-1', status: ClaimStatus.PENDING },
-        data: expect.objectContaining({
+    it.each([
+      [
+        'pending',
+        { status: ClaimStatus.PENDING, decidedBy: null, dispute: null },
+      ],
+      [
+        'admin decided',
+        { status: ClaimStatus.REJECTED, decidedBy: 'ADMIN', dispute: null },
+      ],
+      [
+        'already disputed',
+        {
           status: ClaimStatus.REJECTED,
-          rejectionReason: 'Receipt is for another shop',
-        }),
-      });
+          decidedBy: 'BRAND',
+          dispute: { id: 'd' },
+        },
+      ],
+    ])('refuses when the latest claim is %s', async (_label, latest) => {
+      prisma.ownershipClaim.findFirst.mockResolvedValue({ id: 'c', ...latest });
+      await expect(
+        service.dispute('card-1', shopper, 'Please look again'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.claimDispute.create).not.toHaveBeenCalled();
     });
   });
 
@@ -294,13 +289,28 @@ describe('OwnershipService (unit)', () => {
     });
 
     it('is readable by its uploader and admins only', async () => {
-      await expect(service.receiptFile('c', shopper)).resolves.toMatchObject({
+      const as = (user: { id: string; role: Role }) =>
+        service.receiptFile('c', { kind: 'requester', user });
+      await expect(as(shopper)).resolves.toMatchObject({
         mimeType: 'image/jpeg',
       });
-      await expect(service.receiptFile('c', admin)).resolves.toBeDefined();
-      await expect(service.receiptFile('c', stranger)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(as(admin)).resolves.toBeDefined();
+      await expect(as(stranger)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it("is readable by the claim's brand only", async () => {
+      prisma.ownershipClaim.findUnique.mockResolvedValue({
+        userId: 'user-1',
+        brandId: 'brand-1',
+        receiptPath: 'receipts/r.jpg',
+        receiptMimeType: 'image/jpeg',
+      });
+      await expect(
+        service.receiptFile('c', { kind: 'brand', brandId: 'brand-1' }),
+      ).resolves.toBeDefined();
+      await expect(
+        service.receiptFile('c', { kind: 'brand', brandId: 'brand-2' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

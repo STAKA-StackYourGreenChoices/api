@@ -8,7 +8,7 @@ describe('DigitalCardsService (unit)', () => {
   let service: DigitalCardsService;
 
   const prisma = {
-    product: { findUnique: jest.fn() },
+    product: { findFirst: jest.fn() },
     productVariant: { findUnique: jest.fn() },
     digitalCard: {
       create: jest.fn(),
@@ -88,7 +88,7 @@ describe('DigitalCardsService (unit)', () => {
 
   describe('create', () => {
     it('creates a card for the signed-in user from an EAN-13 scan', async () => {
-      prisma.product.findUnique.mockResolvedValue({
+      prisma.product.findFirst.mockResolvedValue({
         id: 'prod-1',
         variants: [],
       });
@@ -97,8 +97,10 @@ describe('DigitalCardsService (unit)', () => {
 
       const result = await service.create(owner.id, '0614141000418');
 
-      expect(prisma.product.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { gtin: '00614141000418' } }),
+      expect(prisma.product.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { gtin: '00614141000418', hidden: false },
+        }),
       );
       expect(prisma.digitalCard.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -110,7 +112,7 @@ describe('DigitalCardsService (unit)', () => {
     });
 
     it('never exposes the owner email on a card', async () => {
-      prisma.product.findUnique.mockResolvedValue({
+      prisma.product.findFirst.mockResolvedValue({
         id: 'prod-1',
         variants: [],
       });
@@ -123,7 +125,7 @@ describe('DigitalCardsService (unit)', () => {
     });
 
     it('returns the existing card instead of creating a duplicate', async () => {
-      prisma.product.findUnique.mockResolvedValue({
+      prisma.product.findFirst.mockResolvedValue({
         id: 'prod-1',
         variants: [],
       });
@@ -136,7 +138,7 @@ describe('DigitalCardsService (unit)', () => {
     });
 
     it('returns the winning card when two scans race on the unique key', async () => {
-      prisma.product.findUnique.mockResolvedValue({
+      prisma.product.findFirst.mockResolvedValue({
         id: 'prod-1',
         variants: [],
       });
@@ -159,13 +161,14 @@ describe('DigitalCardsService (unit)', () => {
       prisma.productVariant.findUnique.mockResolvedValue({
         id: 'var-2',
         productId: 'prod-1',
+        product: { hidden: false },
       });
       prisma.digitalCard.findUnique.mockResolvedValue(null);
       prisma.digitalCard.create.mockResolvedValue(mockCard);
 
       await service.create(owner.id, '0614141000418');
 
-      expect(prisma.product.findUnique).not.toHaveBeenCalled();
+      expect(prisma.product.findFirst).not.toHaveBeenCalled();
       expect(prisma.digitalCard.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: { productId: 'prod-1', variantId: 'var-2', userId: owner.id },
@@ -177,6 +180,7 @@ describe('DigitalCardsService (unit)', () => {
       prisma.productVariant.findUnique.mockResolvedValue({
         id: 'var-2',
         productId: 'prod-1',
+        product: { hidden: false },
       });
       prisma.digitalCard.findUnique.mockResolvedValue(mockCard);
       prisma.digitalCard.update.mockResolvedValue(mockCard);
@@ -193,11 +197,11 @@ describe('DigitalCardsService (unit)', () => {
       await expect(
         service.create(owner.id, '0614141000419'),
       ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.product.findUnique).not.toHaveBeenCalled();
+      expect(prisma.product.findFirst).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException for a valid but unknown GTIN', async () => {
-      prisma.product.findUnique.mockResolvedValue(null);
+      prisma.product.findFirst.mockResolvedValue(null);
 
       await expect(
         service.create(owner.id, '4006381333931'),
@@ -242,7 +246,7 @@ describe('DigitalCardsService (unit)', () => {
 
   describe('ownership', () => {
     it('reports a new card as unverified with 5 receipt uploads left', async () => {
-      prisma.product.findUnique.mockResolvedValue({
+      prisma.product.findFirst.mockResolvedValue({
         id: 'prod-1',
         variants: [],
       });
@@ -255,6 +259,8 @@ describe('DigitalCardsService (unit)', () => {
         status: 'UNVERIFIED',
         receiptAttemptsUsed: 0,
         receiptAttemptsLeft: 5,
+        canDispute: false,
+        brandName: 'GreenCo',
       });
     });
 

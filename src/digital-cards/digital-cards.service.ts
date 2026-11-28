@@ -23,6 +23,8 @@ const claimFactsSelect = {
   rejectionReason: true,
   reviewedAt: true,
   createdAt: true,
+  decidedBy: true,
+  dispute: true,
 } satisfies Prisma.OwnershipClaimSelect;
 
 const cardInclude = {
@@ -135,12 +137,20 @@ export class DigitalCardsService {
   ): Promise<{ id: string; variantId: string | null } | null> {
     const variant = await this.prisma.productVariant.findUnique({
       where: { gtin },
-      select: { id: true, productId: true },
+      select: {
+        id: true,
+        productId: true,
+        product: { select: { hidden: true } },
+      },
     });
-    if (variant) return { id: variant.productId, variantId: variant.id };
+    if (variant) {
+      return variant.product.hidden
+        ? null
+        : { id: variant.productId, variantId: variant.id };
+    }
 
-    const product = await this.prisma.product.findUnique({
-      where: { gtin },
+    const product = await this.prisma.product.findFirst({
+      where: { gtin, hidden: false },
       select: {
         id: true,
         variants: { where: { isPrimary: true }, select: { id: true } },
@@ -197,7 +207,10 @@ export class DigitalCardsService {
       user: { id: card.user.id, name: card.user.name },
       product: presentProduct(card.product),
       variant: card.variant ? presentVariant(card.variant) : undefined,
-      ownership: summarizeOwnership(claims, card.ownershipVerifiedAt),
+      ownership: {
+        ...summarizeOwnership(claims, card.ownershipVerifiedAt),
+        brandName: card.product.brand.name,
+      },
       showInWardrobe: card.showInWardrobe,
       share:
         card.shareLink && !card.shareLink.revokedAt
