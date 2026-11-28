@@ -18,8 +18,8 @@ and a database called `app` — which is what `DATABASE_URL` in `.env.example`
 points at. If you don't have one, start it with Docker:
 
 ```bash
-docker compose -f ../infra/docker-compose.dev.yml up -d    # start
-docker compose -f ../infra/docker-compose.dev.yml down     # stop
+docker compose -f infra/docker-compose.dev.yml up -d    # start
+docker compose -f infra/docker-compose.dev.yml down     # stop
 ```
 
 If you already run Postgres natively, skip the Docker step — port 5432 can only
@@ -30,6 +30,36 @@ expected one:
 psql -d postgres -c "CREATE ROLE dev LOGIN PASSWORD 'dev' CREATEDB;"
 createdb -O dev app
 ```
+
+If PostgreSQL is already running, start only Redis with
+`docker compose -f infra/docker-compose.dev.yml up -d redis`. This Compose file
+belongs to the API repo; the sibling `../infra` repo is independent.
+
+Redis is required for protected authentication attempts and background jobs.
+Set `REDIS_URL` and `REDIS_NAMESPACE` (the same values on every API instance).
+Redis data persists in the development volume; `noeviction` prevents losing
+limit counters or queued work under memory pressure. Limiter outages return 503.
+
+`TRUSTED_PROXY_IPS` accepts comma-separated web-server IPs or narrow CIDRs.
+Empty means no proxy is trusted. The web server must append the actual client
+address to `X-Forwarded-For` (or overwrite it), and be the API's immediate peer.
+Only that peer is trusted; earlier entries supplied by a client are ignored.
+The `Retry-After` header is exposed to browser clients through CORS.
+
+Authentication limits preserve the mobile handoff contract: login permits ten
+wrong passwords per address/email per 15 minutes; change-password permits five
+per user; forgot-password and resend-verification permit three requests per
+15 minutes per address/email and user respectively. A successful password check
+clears that bucket. Counts are stored atomically in Redis, with HMAC identities.
+Concurrent password checks reserve slots and refund non-authentication failures.
+See `../mobile/docs/handoff/PHASE4_BACKEND_SYNC.md` for the original rules; that
+repo documents Arham's API branch as local-only, so this implements its contract.
+
+Feature modules can import `BullModule.registerQueue({ name: 'feature-name' })`
+and use `@InjectQueue` / `@Processor` from `@nestjs/bullmq`. `JobsModule` configures
+the shared Redis connection, namespace, three attempts, exponential backoff,
+and bounded completed/failed job retention. Workers must implement idempotent
+processing. Queue/worker lifecycle cleanup is handled by Nest's BullMQ module.
 
 - Swagger UI — `/docs`
 - Health (no token required) — `/health` (200 when the DB is reachable, 503

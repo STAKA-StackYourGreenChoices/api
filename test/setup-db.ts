@@ -10,10 +10,12 @@ import {
 } from '@testcontainers/postgresql';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
+import { startTestRedis, stopTestRedis } from './setup-redis';
 
 let container: StartedPostgreSqlContainer | undefined;
 
 export async function startTestDatabase(): Promise<StartedPostgreSqlContainer> {
+  await startTestRedis();
   // Always start fresh so every suite exercises the complete migration chain.
   container = await new PostgreSqlContainer('postgres:16-alpine')
     .withDatabase('test')
@@ -38,6 +40,7 @@ export async function startTestDatabase(): Promise<StartedPostgreSqlContainer> {
 }
 
 export async function stopTestDatabase(): Promise<void> {
+  await stopTestRedis();
   await container?.stop();
   container = undefined;
 }

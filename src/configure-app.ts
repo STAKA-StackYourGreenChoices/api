@@ -1,5 +1,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ExpressAdapter } from '@nestjs/platform-express';
+import { trustedProxy } from './common/client-ip';
 
 /**
  * Everything that shapes request handling lives here, NOT in main.ts.
@@ -10,6 +12,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
  * application than the one that gets deployed.
  */
 export function configureApp(app: INestApplication): INestApplication {
+  const adapter = app.getHttpAdapter() as ExpressAdapter;
+  adapter.set('trust proxy', trustedProxy(process.env.TRUSTED_PROXY_IPS));
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -24,6 +28,7 @@ export function configureApp(app: INestApplication): INestApplication {
   app.enableCors({
     origin: (process.env.CORS_ORIGINS ?? '').split(',').filter(Boolean),
     credentials: true,
+    exposedHeaders: ['Retry-After'],
   });
 
   // Required for graceful Docker stops: without it SIGTERM never reaches Nest's

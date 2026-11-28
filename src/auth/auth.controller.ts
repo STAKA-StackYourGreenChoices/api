@@ -18,6 +18,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { UserResponseDto } from '../users/dto/user-response.dto';
+import { LimitAttempts } from './attempts/limit-attempts.decorator';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -33,6 +34,12 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @LimitAttempts({
+    scope: 'login',
+    limit: 10,
+    failuresOnly: true,
+    identity: 'email',
+  })
   @ApiOkResponse({ description: 'User authenticated successfully' })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto.email, dto.password);
@@ -53,6 +60,12 @@ export class AuthController {
   }
 
   @Post('change-password')
+  @LimitAttempts({
+    scope: 'change-password',
+    limit: 5,
+    failuresOnly: true,
+    identity: 'user',
+  })
   @ApiOkResponse({ description: 'Password changed successfully' })
   changePassword(
     @CurrentUser() currentUser: { id: string },
@@ -63,6 +76,12 @@ export class AuthController {
 
   @Public()
   @Post('forgot-password')
+  @LimitAttempts({
+    scope: 'forgot-password',
+    limit: 3,
+    failuresOnly: false,
+    identity: 'email',
+  })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     description:
@@ -87,6 +106,12 @@ export class AuthController {
   }
 
   @Post('resend-verification')
+  @LimitAttempts({
+    scope: 'resend-verification',
+    limit: 3,
+    failuresOnly: false,
+    identity: 'user',
+  })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ description: 'Sends a new email verification link' })
   resendVerification(@CurrentUser() currentUser: { id: string }) {

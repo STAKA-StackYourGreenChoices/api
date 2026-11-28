@@ -10,3 +10,6 @@ process.env.JWT_REFRESH_EXPIRATION = '7d';
 process.env.PASSWORD_RESET_EXPIRATION = '1h';
 process.env.SMTP_URL = '';
 process.env.WEB_APP_URL = 'http://localhost:3000';
+process.env.REDIS_URL = 'redis://127.0.0.1:6379/0';
+process.env.REDIS_NAMESPACE = 'staka-test';
+process.env.TRUSTED_PROXY_IPS = '';

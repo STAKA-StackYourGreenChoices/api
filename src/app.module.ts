@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { JobsModule } from './jobs/jobs.module';
+import { TooManyAttemptsFilter } from './rate-limit/too-many-attempts.exception';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -25,6 +27,7 @@ import { PointsModule } from './points/points.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true }),
+    JobsModule,
     PrismaModule,
     MailModule,
     HealthModule,
@@ -45,6 +48,7 @@ import { PointsModule } from './points/points.module';
   controllers: [AppController],
   providers: [
     AppService,
+    { provide: APP_FILTER, useClass: TooManyAttemptsFilter },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
