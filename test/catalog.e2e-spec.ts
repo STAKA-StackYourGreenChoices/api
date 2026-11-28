@@ -114,7 +114,7 @@ describe('Catalog admin (e2e)', () => {
     await prisma.brandMember.create({
       data: { brandId: brand.body.id, userId: admin.id, role: 'OWNER' },
     });
-    return brand.body.id as string;
+    return brand.body.id;
   };
 
   describe('products (brand portal)', () => {

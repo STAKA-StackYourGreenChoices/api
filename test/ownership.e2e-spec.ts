@@ -82,7 +82,7 @@ describe('Ownership claims (e2e)', () => {
     admin = adminUser;
 
     const brand = await prisma.brand.create({
-      data: { name: 'Terra Threads' },
+      data: { name: 'Terra Threads', status: 'ACTIVE' },
     });
     brandId = brand.id;
     // The admin account doubles as the brand's owner for review.

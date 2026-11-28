@@ -92,8 +92,12 @@ describe('Brand portal (e2e)', () => {
     rival = rivalUser.token;
     admin = adminUser.token;
 
-    terraId = (await prisma.brand.create({ data: { name: 'Terra' } })).id;
-    loopId = (await prisma.brand.create({ data: { name: 'Loop' } })).id;
+    terraId = (
+      await prisma.brand.create({ data: { name: 'Terra', status: 'ACTIVE' } })
+    ).id;
+    loopId = (
+      await prisma.brand.create({ data: { name: 'Loop', status: 'ACTIVE' } })
+    ).id;
     await prisma.brandMember.createMany({
       data: [
         { brandId: terraId, userId: ownerUser.id, role: 'OWNER' },

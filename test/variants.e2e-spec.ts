@@ -77,7 +77,9 @@ describe('Product variants (e2e)', () => {
     });
     admin = adminUser.token;
     shopper = await register('shopper@example.com');
-    brandId = (await prisma.brand.create({ data: { name: 'Terra' } })).id;
+    brandId = (
+      await prisma.brand.create({ data: { name: 'Terra', status: 'ACTIVE' } })
+    ).id;
     // The admin account doubles as the brand's owner: brands edit the catalog.
     await prisma.brandMember.create({
       data: { brandId, userId: adminUser.id, role: 'OWNER' },
