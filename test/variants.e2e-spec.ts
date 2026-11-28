@@ -34,11 +34,10 @@ describe('Product variants (e2e)', () => {
   };
   const createTee = () =>
     http()
-      .post('/products')
+      .post(`/brand/${brandId}/products`)
       .set('Authorization', `Bearer ${admin}`)
       .send({
         name: 'Organic Tee',
-        brandId,
         category: 'TOPS',
         styleCode: 'TT-TEE',
         variants: [
@@ -79,6 +78,10 @@ describe('Product variants (e2e)', () => {
     admin = adminUser.token;
     shopper = await register('shopper@example.com');
     brandId = (await prisma.brand.create({ data: { name: 'Terra' } })).id;
+    // The admin account doubles as the brand's owner: brands edit the catalog.
+    await prisma.brandMember.create({
+      data: { brandId, userId: adminUser.id, role: 'OWNER' },
+    });
   });
 
   it('creates a style with variants; the first is primary', async () => {
@@ -99,9 +102,9 @@ describe('Product variants (e2e)', () => {
 
   it('still accepts the v1 gtin + sku shortcut', async () => {
     const res = await http()
-      .post('/products')
+      .post(`/brand/${brandId}/products`)
       .set('Authorization', `Bearer ${admin}`)
-      .send({ name: 'Tote', brandId, gtin: TEE_L, sku: 'TOTE-1' })
+      .send({ name: 'Tote', gtin: TEE_L, sku: 'TOTE-1' })
       .expect(201);
     expect(res.body.variants).toEqual([
       expect.objectContaining({ gtin: '00012345678905', isPrimary: true }),
@@ -112,11 +115,10 @@ describe('Product variants (e2e)', () => {
     await createTee().expect(201);
 
     const res = await http()
-      .post('/products')
+      .post(`/brand/${brandId}/products`)
       .set('Authorization', `Bearer ${admin}`)
       .send({
         name: 'Other',
-        brandId,
         variants: [
           { gtin: TEE_L, sku: 'NEW-1' },
           { gtin: TEE_L.replace(/^0/, ''), sku: 'NEW-2' },
@@ -126,11 +128,10 @@ describe('Product variants (e2e)', () => {
     expect(res.body.message).toContain('variants.1.gtin');
 
     const clash = await http()
-      .post('/products')
+      .post(`/brand/${brandId}/products`)
       .set('Authorization', `Bearer ${admin}`)
       .send({
         name: 'Other',
-        brandId,
         variants: [
           { gtin: TEE_L, sku: 'NEW-1' },
           { gtin: '9780306406157', sku: 'myn-555' },
@@ -203,7 +204,7 @@ describe('Product variants (e2e)', () => {
 
     // Make M the primary, drop S, add L.
     const updated = await http()
-      .patch(`/products/${created.body.id}`)
+      .patch(`/brand/${brandId}/products/${created.body.id}`)
       .set('Authorization', `Bearer ${admin}`)
       .send({
         variants: [
@@ -227,7 +228,7 @@ describe('Product variants (e2e)', () => {
       .send({ gtin: TEE_L })
       .expect(201);
     const blocked = await http()
-      .patch(`/products/${created.body.id}`)
+      .patch(`/brand/${brandId}/products/${created.body.id}`)
       .set('Authorization', `Bearer ${admin}`)
       .send({ variants: [{ id: medium.id, gtin: TEE_M, sku: 'TT-TEE-M' }] })
       .expect(409);
@@ -244,7 +245,7 @@ describe('Product variants (e2e)', () => {
     ].join('\n');
 
     const report = await http()
-      .post('/products/import')
+      .post(`/brand/${brandId}/products/import`)
       .set('Authorization', `Bearer ${admin}`)
       .attach('file', Buffer.from(file), 'catalog.csv')
       .expect(200);
@@ -263,7 +264,7 @@ describe('Product variants (e2e)', () => {
     expect(product.sustainabilityInfo?.certifierName).toBe('GOTS');
 
     const second = await http()
-      .post('/products/import')
+      .post(`/brand/${brandId}/products/import`)
       .set('Authorization', `Bearer ${admin}`)
       .attach(
         'file',
