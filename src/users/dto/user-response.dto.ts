@@ -5,14 +5,23 @@ export class UserResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ example: 'user@example.com' })
-  email!: string;
+  @ApiProperty({ type: String, example: 'user@example.com', nullable: true })
+  email!: string | null;
 
   @ApiProperty({ example: 'Alex Morgan' })
   name!: string;
 
   @ApiPropertyOptional({ example: '+15551234567', nullable: true })
   phone!: string | null;
+
+  @ApiProperty()
+  phoneVerified!: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether password sign-in is configured; included in auth responses',
+  })
+  hasPassword?: boolean;
 
   @ApiProperty({ enum: Role })
   role!: Role;

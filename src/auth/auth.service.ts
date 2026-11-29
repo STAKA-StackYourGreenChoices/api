@@ -14,9 +14,10 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 
 type AuthenticatedUser = {
   id: string;
-  email: string;
+  email: string | null;
   name: string;
   phone: string | null;
+  phoneVerified: boolean;
   role: Role;
   status: Status;
   profileBio: string | null;
@@ -26,11 +27,12 @@ type AuthenticatedUser = {
   updatedAt: Date;
 };
 
-const safeUserSelect = {
+export const safeUserSelect = {
   id: true,
   email: true,
   name: true,
   phone: true,
+  phoneVerified: true,
   role: true,
   status: true,
   profileBio: true,
@@ -63,6 +65,7 @@ export class AuthService {
 
     if (
       !user ||
+      !user.password ||
       user.status !== Status.ACTIVE ||
       !(await bcrypt.compare(password, user.password))
     ) {
@@ -85,6 +88,7 @@ export class AuthService {
             select: {
               ...safeUserSelect,
               deletedAt: true,
+              password: true,
             },
           },
         },
@@ -116,9 +120,13 @@ export class AuthService {
         },
       });
 
-      const { deletedAt, ...user } = current.user;
+      const { deletedAt, password, ...user } = current.user;
       void deletedAt;
-      return { accessToken, refreshToken: replacementToken, user };
+      return {
+        accessToken,
+        refreshToken: replacementToken,
+        user: { ...user, hasPassword: Boolean(password) },
+      };
     });
   }
 
@@ -148,7 +156,10 @@ export class AuthService {
       select: { password: true },
     });
 
-    if (!user || !(await bcrypt.compare(dto.currentPassword, user.password))) {
+    if (
+      !user?.password ||
+      !(await bcrypt.compare(dto.currentPassword, user.password))
+    ) {
       throw new UnauthorizedException('Current password is invalid');
     }
 
@@ -179,7 +190,7 @@ export class AuthService {
       where: { email, deletedAt: null, status: Status.ACTIVE },
       select: { id: true, email: true, name: true },
     });
-    if (!user) return response;
+    if (!user?.email) return response;
 
     const resetToken = randomBytes(32).toString('hex');
     const resetExpiry = new Date(Date.now() + this.getPasswordResetLifetime());
@@ -257,7 +268,7 @@ export class AuthService {
       where: { id: userId, deletedAt: null },
       select: { email: true, name: true, emailVerified: true },
     });
-    if (!user) throw new UnauthorizedException();
+    if (!user?.email) throw new UnauthorizedException('No email is linked');
     if (user.emailVerified) return { message: 'Email is already verified' };
 
     const token = randomBytes(32).toString('hex');
@@ -269,16 +280,26 @@ export class AuthService {
     return { message: 'Verification email sent' };
   }
 
-  getCurrentUser(userId: string) {
-    return this.users.findById(userId);
+  async getCurrentUser(userId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null, status: Status.ACTIVE },
+      select: { ...safeUserSelect, password: true },
+    });
+    if (!user) throw new UnauthorizedException();
+    const { password, ...safe } = user;
+    return { ...safe, hasPassword: Boolean(password) };
   }
 
-  private async issueTokens(user: AuthenticatedUser) {
+  async issueTokens(
+    user: AuthenticatedUser,
+    client: Prisma.TransactionClient = this.prisma,
+    hasPassword = true,
+  ) {
     const accessToken = await this.issueAccessToken(user);
     const refreshToken = randomBytes(48).toString('hex');
     const refreshLifetime = this.getRefreshLifetime();
 
-    await this.prisma.refreshToken.create({
+    await client.refreshToken.create({
       data: {
         token: refreshToken,
         userId: user.id,
@@ -286,7 +307,7 @@ export class AuthService {
       },
     });
 
-    return { accessToken, refreshToken, user };
+    return { accessToken, refreshToken, user: { ...user, hasPassword } };
   }
 
   private issueAccessToken(

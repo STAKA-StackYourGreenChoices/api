@@ -117,7 +117,30 @@ exposes no routes. `EventsModule`, `PointsModule`, `NotificationsModule`, and
 module in consumers; the services intentionally have no methods or side effects
 until their feature branches define the contracts and implementations.
 
-## Docker
+## Phone OTP sign-in (STA-24, part 1)
+
+`POST /auth/otp/request` accepts `{ phone }` in E.164 format (for example
+`+919876543210`) and always returns `{ challengeId, expiresInSeconds: 300,
+resendInSeconds: 30 }` regardless of account existence. The development SMS
+driver writes the six-digit code to the API log. Codes are never returned over
+HTTP and only a keyed hash is stored in PostgreSQL.
+
+`POST /auth/otp/verify` accepts `{ challengeId, code, name? }`. A correct code
+for a new number without a name returns `{ result: "NAME_REQUIRED" }`; submit
+the same challenge/code with a name to finish. Success returns
+`{ result: "SIGNED_IN", accessToken, refreshToken, user, isNewUser }`.
+`/auth/me` and token responses include `phoneVerified` and `hasPassword`; email
+can be null. Existing email/password registration and sign-in remain available.
+
+Codes expire after five minutes. Five wrong codes exhaust a challenge; further
+verification returns 429 with `Retry-After`. Requests are limited to one per
+phone per 30 seconds, five per phone per hour, and twenty per client IP per hour.
+Resending invalidates previous challenges for the same phone and purpose.
+Row and phone locks prevent concurrent consumption or duplicate user creation.
+Inactive/deleted accounts cannot sign in. The migration preserves all v1 users
+and initially marks their previously unverified phone numbers as unverified.
+
+## Docker build
 
 ```bash
 docker build -t api:local .

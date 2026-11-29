@@ -1819,6 +1819,77 @@
           "auth"
         ]
       }
+    },
+    "/auth/otp/request": {
+      "post": {
+        "operationId": "OtpController_request",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "OTP limit reached; Retry-After gives seconds remaining"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/otp/verify": {
+      "post": {
+        "operationId": "OtpController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, or consumed code"
+          },
+          "429": {
+            "description": "OTP limit reached; Retry-After gives seconds remaining"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
     }
   },
   "info": {
@@ -2459,7 +2530,8 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -2729,7 +2801,8 @@
           },
           "email": {
             "type": "string",
-            "example": "user@example.com"
+            "example": "user@example.com",
+            "nullable": true
           },
           "name": {
             "type": "string",
@@ -2739,6 +2812,13 @@
             "type": "object",
             "example": "+15551234567",
             "nullable": true
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether password sign-in is configured; included in auth responses"
           },
           "role": {
             "type": "string",
@@ -2779,6 +2859,7 @@
           "id",
           "email",
           "name",
+          "phoneVerified",
           "role",
           "status",
           "emailVerified",
@@ -2932,6 +3013,90 @@
         },
         "required": [
           "token"
+        ]
+      },
+      "RequestOtpDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "+919876543210",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "OtpChallengeDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expiresInSeconds": {
+            "type": "number",
+            "example": 300
+          },
+          "resendInSeconds": {
+            "type": "number",
+            "example": 30
+          }
+        },
+        "required": [
+          "challengeId",
+          "expiresInSeconds",
+          "resendInSeconds"
+        ]
+      },
+      "VerifyOtpDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "challengeId",
+          "code"
+        ]
+      },
+      "OtpResultDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "SIGNED_IN",
+              "NAME_REQUIRED"
+            ]
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponseDto"
+          },
+          "isNewUser": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "result"
         ]
       }
     }

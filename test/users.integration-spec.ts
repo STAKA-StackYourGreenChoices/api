@@ -47,9 +47,9 @@ describe('Users (integration, real postgres)', () => {
 
     expect(stored.email).toBe('persist@example.com');
     expect(stored.password).not.toBe('Password123!');
-    await expect(bcrypt.compare('Password123!', stored.password)).resolves.toBe(
-      true,
-    );
+    await expect(
+      bcrypt.compare('Password123!', stored.password!),
+    ).resolves.toBe(true);
   });
 
   it('enforces unique email and phone constraints', async () => {

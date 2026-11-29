@@ -30,6 +30,7 @@ export class UsersService {
     email: true,
     name: true,
     phone: true,
+    phoneVerified: true,
     role: true,
     status: true,
     profileBio: true,
@@ -94,11 +95,12 @@ export class UsersService {
         throw error;
       });
 
-    await this.authEmails.sendVerification(
-      user.email,
-      user.name,
-      emailVerificationToken,
-    );
+    if (user.email)
+      await this.authEmails.sendVerification(
+        user.email,
+        user.name,
+        emailVerificationToken,
+      );
     return user;
   }
 
@@ -182,7 +184,10 @@ export class UsersService {
 
     if (dto.email !== undefined) data.email = dto.email;
     if (dto.name !== undefined) data.name = dto.name;
-    if (dto.phone !== undefined) data.phone = dto.phone;
+    if (dto.phone !== undefined) {
+      data.phone = dto.phone;
+      data.phoneVerified = false;
+    }
     if (dto.profileBio !== undefined) data.profileBio = dto.profileBio;
     if (dto.profileAvatarUrl !== undefined) {
       data.profileAvatarUrl = dto.profileAvatarUrl;
