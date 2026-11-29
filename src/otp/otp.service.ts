@@ -67,6 +67,8 @@ export class OtpService {
         >)
     >(dto, OtpPurpose.SIGN_IN, null, async (tx, challenge) => {
       await this.lockPhone(tx, challenge.phone);
+      // Serialize with unlinking so an old code cannot re-verify a removed phone.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "phone" = ${challenge.phone} FOR NO KEY UPDATE`;
       let user = await tx.user.findUnique({
         where: { phone: challenge.phone },
         select: { ...safeUserSelect, password: true, deletedAt: true },
