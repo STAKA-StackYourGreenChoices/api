@@ -22,7 +22,9 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 
 # ---------- runtime ----------
 FROM node:22-alpine AS runtime
-RUN apk add --no-cache dumb-init curl openssl && \
+# tesseract (English + Hindi) and poppler read receipts for the automatic check.
+RUN apk add --no-cache dumb-init curl openssl \
+      tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-hin poppler-utils && \
     addgroup -g 1001 -S nodejs && \
     adduser  -u 1001 -S nestjs -G nodejs
 WORKDIR /app
