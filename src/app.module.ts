@@ -18,6 +18,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ProductsModule } from './products/products.module';
 import { PublicApiModule } from './public-api/public-api.module';
 import { ReceiptAnalysisModule } from './receipt-analysis/receipt-analysis.module';
+import { RewardsModule } from './rewards/rewards.module';
 import { SharingModule } from './sharing/sharing.module';
 import { StorageModule } from './storage/storage.module';
 import { DigitalCardsModule } from './digital-cards/digital-cards.module';
@@ -36,6 +37,7 @@ import { PointsModule } from './points/points.module';
     StorageModule,
     PublicApiModule,
     ReceiptAnalysisModule,
+    RewardsModule,
     MailModule,
     HealthModule,
     OrdersModule,
