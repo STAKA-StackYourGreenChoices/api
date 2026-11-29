@@ -19,6 +19,7 @@ import {
   claimInclude,
   ClaimRow,
   numberReceipts,
+  presentAnalysis,
   presentClaim,
 } from './claim.presenter';
 import {
@@ -27,6 +28,7 @@ import {
   ClaimDetailDto,
   ClaimPageDto,
   ClaimQueryDto,
+  ClaimSort,
   DisputeDto,
   DisputeOutcome,
   DisputePageDto,
@@ -46,6 +48,12 @@ interface Decision {
 }
 
 const MIN_REASON = 3;
+
+/** Highest automatic-check score first; claims without one last. */
+const BY_SCORE: Prisma.OwnershipClaimOrderByWithRelationInput[] = [
+  { analysis: { score: { sort: 'desc', nulls: 'last' } } },
+  { createdAt: 'asc' },
+];
 
 /**
  * Reviewing proofs of purchase. Brands decide claims for their own products;
@@ -75,8 +83,10 @@ export class ClaimReviewService {
     };
     return this.page(
       where,
-      // Enum order is PENDING, APPROVED, REJECTED.
-      [{ status: 'asc' }, { createdAt: 'asc' }],
+      query.sort === ClaimSort.SCORE
+        ? [{ status: 'asc' }, ...BY_SCORE]
+        : // Enum order is PENDING, APPROVED, REJECTED.
+          [{ status: 'asc' }, { createdAt: 'asc' }],
       query,
       true,
     );
@@ -90,7 +100,9 @@ export class ClaimReviewService {
     };
     return this.page(
       where,
-      { createdAt: query.status === ClaimStatus.PENDING ? 'asc' : 'desc' },
+      query.sort === ClaimSort.SCORE
+        ? BY_SCORE
+        : { createdAt: query.status === ClaimStatus.PENDING ? 'asc' : 'desc' },
       query,
       false,
     );
@@ -123,6 +135,9 @@ export class ClaimReviewService {
         variant,
         forBrand,
       }),
+      analysis: claim.analysis
+        ? presentAnalysis(claim.analysis, forBrand)
+        : undefined,
       history: history.map((row) =>
         presentClaim(row, {
           receiptAttempt: attempts.get(row.id),

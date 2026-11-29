@@ -1,5 +1,9 @@
 import { ClaimMethod, Prisma } from '../../generated/prisma';
-import { ClaimDto } from './dto/ownership.dto';
+import {
+  ClaimDto,
+  ReceiptAnalysisDto,
+  ReceiptLineDto,
+} from './dto/ownership.dto';
 import { presentDispute } from './ownership-summary';
 
 export const claimInclude = {
@@ -16,6 +20,7 @@ export const claimInclude = {
   },
   reviewedBy: { select: { name: true } },
   dispute: true,
+  analysis: true,
 } satisfies Prisma.OwnershipClaimInclude;
 
 export type ClaimRow = Prisma.OwnershipClaimGetPayload<{
@@ -64,8 +69,42 @@ export function presentClaim(row: ClaimRow, options: PresentOptions = {}) {
     brandId: row.brandId ?? undefined,
     decidedBy: row.decidedBy ?? undefined,
     dispute: row.dispute ? presentDispute(row.dispute) : undefined,
+    analysisStatus: row.analysis?.status,
+    score: row.analysis?.score ?? undefined,
+    isDuplicate: row.analysis
+      ? Boolean(row.analysis.duplicateOfClaimId)
+      : undefined,
   };
   return claim;
+}
+
+/** The full automatic check, for a claim's detail view. */
+export function presentAnalysis(
+  analysis: NonNullable<ClaimRow['analysis']>,
+  forBrand: boolean,
+): ReceiptAnalysisDto {
+  return {
+    status: analysis.status,
+    source: analysis.source ?? undefined,
+    score: analysis.score ?? undefined,
+    isDuplicate: Boolean(analysis.duplicateOfClaimId),
+    // A brand never learns which other claim used the same receipt.
+    duplicateOfClaimId: forBrand
+      ? undefined
+      : (analysis.duplicateOfClaimId ?? undefined),
+    shopName: analysis.shopName ?? undefined,
+    purchaseDate: analysis.purchaseDate ?? undefined,
+    totalMinor: analysis.totalMinor ?? undefined,
+    lines: Array.isArray(analysis.lines)
+      ? (analysis.lines as unknown as ReceiptLineDto[])
+      : [],
+    brandMatch: analysis.brandMatch ?? undefined,
+    productMatch: analysis.productMatch ?? undefined,
+    dateOk: analysis.dateOk ?? undefined,
+    error: analysis.error ?? undefined,
+    text: analysis.text ?? undefined,
+    completedAt: analysis.completedAt ?? undefined,
+  };
 }
 
 /** Attempt numbers (1–5) per receipt claim, counted per shopper and product. */

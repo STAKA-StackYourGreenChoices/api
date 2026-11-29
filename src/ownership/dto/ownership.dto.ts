@@ -16,6 +16,7 @@ import {
   ClaimMethod,
   ClaimStatus,
   ClaimDisputeStatus,
+  ReceiptAnalysisStatus,
 } from '../../../generated/prisma';
 
 export enum OwnershipStatus {
@@ -147,7 +148,23 @@ export class RejectClaimDto {
   reason!: string;
 }
 
+export enum ClaimSort {
+  /** Pending first, oldest first (the default queue order). */
+  DATE = 'date',
+  /** Highest automatic-check score first; unchecked receipts last. */
+  SCORE = 'score',
+}
+
 export class ClaimQueryDto {
+  @ApiPropertyOptional({
+    enum: ClaimSort,
+    enumName: 'ClaimSort',
+    default: ClaimSort.DATE,
+  })
+  @IsOptional()
+  @IsEnum(ClaimSort)
+  sort: ClaimSort = ClaimSort.DATE;
+
   @ApiPropertyOptional({ enum: ClaimStatus, default: ClaimStatus.PENDING })
   @IsOptional()
   @IsEnum(ClaimStatus)
@@ -178,6 +195,15 @@ export class ClaimQueryDto {
 }
 
 export class BrandClaimQueryDto {
+  @ApiPropertyOptional({
+    enum: ClaimSort,
+    enumName: 'ClaimSort',
+    default: ClaimSort.DATE,
+  })
+  @IsOptional()
+  @IsEnum(ClaimSort)
+  sort: ClaimSort = ClaimSort.DATE;
+
   @ApiPropertyOptional({
     enum: ClaimStatus,
     description: 'Leave out for every claim, pending first',
@@ -252,6 +278,55 @@ export class ClaimProductDto {
   @ApiPropertyOptional({ example: 'Forest green' }) colour?: string;
 }
 
+export class ReceiptLineDto {
+  @ApiProperty({ example: 'ORGANIC COTTON TEE M' }) text!: string;
+  @ApiProperty({ example: 129900, description: 'Minor units (paise)' })
+  amountMinor!: number;
+}
+
+/** The automatic receipt check. Advisory: a person still decides. */
+export class ReceiptAnalysisDto {
+  @ApiProperty({
+    enum: ReceiptAnalysisStatus,
+    enumName: 'ReceiptAnalysisStatus',
+  })
+  status!: ReceiptAnalysisStatus;
+  @ApiPropertyOptional({ enum: ['pdf-text', 'ocr'] }) source?: string;
+  @ApiPropertyOptional({ description: '0-100; higher is more convincing' })
+  score?: number;
+  @ApiProperty({
+    description:
+      'The same file was used by another shopper (details for STAKA only)',
+  })
+  isDuplicate!: boolean;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'STAKA admins only: the other claim with the same file',
+  })
+  duplicateOfClaimId?: string;
+  @ApiPropertyOptional() shopName?: string;
+  @ApiPropertyOptional() purchaseDate?: Date;
+  @ApiPropertyOptional({ description: 'Minor units (paise)' })
+  totalMinor?: number;
+  @ApiProperty({ type: [ReceiptLineDto] }) lines!: ReceiptLineDto[];
+  @ApiPropertyOptional({ description: 'The brand name appears on the receipt' })
+  brandMatch?: boolean;
+  @ApiPropertyOptional({
+    description: 'The product name, a SKU, a shop code or the barcode appears',
+  })
+  productMatch?: boolean;
+  @ApiPropertyOptional({
+    description:
+      'A purchase date was found, not in the future and under 3 years old',
+  })
+  dateOk?: boolean;
+  @ApiPropertyOptional({ description: 'Why the check could not run' })
+  error?: string;
+  @ApiPropertyOptional({ description: 'All the text that was read' })
+  text?: string;
+  @ApiPropertyOptional() completedAt?: Date;
+}
+
 export class ClaimDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: ClaimMethod }) method!: ClaimMethod;
@@ -274,6 +349,18 @@ export class ClaimDto {
   decidedBy?: ClaimDecidedBy;
   @ApiPropertyOptional({ type: () => ClaimDisputeDto })
   dispute?: ClaimDisputeDto;
+  @ApiPropertyOptional({
+    enum: ReceiptAnalysisStatus,
+    enumName: 'ReceiptAnalysisStatus',
+    description: 'Receipt claims only',
+  })
+  analysisStatus?: ReceiptAnalysisStatus;
+  @ApiPropertyOptional({ description: 'Automatic check score, 0-100' })
+  score?: number;
+  @ApiPropertyOptional({
+    description: 'The same receipt file was used by another shopper',
+  })
+  isDuplicate?: boolean;
 }
 
 export class ClaimPageDto {
@@ -284,6 +371,12 @@ export class ClaimPageDto {
 }
 
 export class ClaimDetailDto extends ClaimDto {
+  @ApiPropertyOptional({
+    type: () => ReceiptAnalysisDto,
+    description: 'The automatic check of this receipt',
+  })
+  analysis?: ReceiptAnalysisDto;
+
   @ApiProperty({
     type: [ClaimDto],
     description: "All of this shopper's claims for this product, oldest first",

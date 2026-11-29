@@ -41,6 +41,7 @@ describe('OwnershipService (unit)', () => {
   };
   const points = { pieceVerified: jest.fn() };
   const audit = { record: jest.fn() };
+  const analysis = { createPending: jest.fn(), enqueue: jest.fn() };
   const shopper = { id: 'user-1', role: Role.USER };
   const stranger = { id: 'user-2', role: Role.USER };
   const admin = { id: 'admin-1', role: Role.ADMIN };
@@ -79,6 +80,7 @@ describe('OwnershipService (unit)', () => {
       receipts as unknown as ReceiptStorageService,
       points as never,
       audit as never,
+      analysis as never,
     );
   });
 
@@ -186,6 +188,12 @@ describe('OwnershipService (unit)', () => {
           }),
         }),
       );
+      expect(analysis.createPending).toHaveBeenCalledWith(
+        prisma,
+        'claim-9',
+        expect.any(Buffer),
+      );
+      expect(analysis.enqueue).toHaveBeenCalledWith('claim-9');
     });
 
     it('refuses a 6th upload after 5 in total, and deletes the file', async () => {

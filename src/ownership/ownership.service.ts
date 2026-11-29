@@ -14,6 +14,7 @@ import { AuditService } from '../audit/audit.service';
 import { isAdmin, RequestUser } from '../auth/request-user';
 import { PointsService } from '../points/points.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ReceiptAnalysisService } from '../receipt-analysis/receipt-analysis.service';
 import { OwnershipDto } from './dto/ownership.dto';
 import { MAX_RECEIPT_ATTEMPTS, summarizeOwnership } from './ownership-summary';
 import { ReceiptStorageService } from './receipt-storage.service';
@@ -40,6 +41,7 @@ export class OwnershipService {
     private readonly receipts: ReceiptStorageService,
     private readonly points: PointsService,
     private readonly audit: AuditService,
+    private readonly analysis: ReceiptAnalysisService,
   ) {}
 
   async ownershipForCard(
@@ -127,8 +129,9 @@ export class OwnershipService {
     const card = await this.ownCard(cardId, user);
     const stored = await this.receipts.save(file);
 
+    let claimId: string;
     try {
-      await this.prisma.$transaction(async (tx) => {
+      claimId = await this.prisma.$transaction(async (tx) => {
         // Serialize uploads with deletion so no receipt escapes its cleanup job.
         await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${card.userId} FOR NO KEY UPDATE`;
         const owner = await tx.user.findFirst({
@@ -178,6 +181,7 @@ export class OwnershipService {
           },
           select: { id: true },
         });
+        await this.analysis.createPending(tx, claim.id, file);
         return claim.id;
       });
     } catch (error) {
@@ -191,6 +195,7 @@ export class OwnershipService {
       throw error;
     }
 
+    this.analysis.enqueue(claimId);
     // Brand teams hear about new claims from the hourly batch in NotificationsService.
     return this.summary(card, null);
   }
