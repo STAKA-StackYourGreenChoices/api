@@ -115,8 +115,11 @@ describe('Receipt analysis (e2e)', () => {
     });
     owner = ownerUser.token;
     admin = adminUser.token;
-    brandId = (await prisma.brand.create({ data: { name: 'Terra Threads' } }))
-      .id;
+    brandId = (
+      await prisma.brand.create({
+        data: { name: 'Terra Threads', status: 'ACTIVE' },
+      })
+    ).id;
     await prisma.brandMember.create({
       data: { brandId, userId: ownerUser.id, role: 'OWNER' },
     });

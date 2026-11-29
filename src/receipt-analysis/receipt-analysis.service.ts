@@ -56,13 +56,17 @@ export class ReceiptAnalysisService
   /** Re-queues work left PENDING by a restart. */
   async onModuleInit() {
     if (process.env.RECEIPT_ANALYSIS_SWEEP === 'false') return;
-    const stale = await this.prisma.receiptAnalysis
-      .findMany({
+    let stale: { claimId: string }[] = [];
+    try {
+      stale = await this.prisma.receiptAnalysis.findMany({
         where: { status: ReceiptAnalysisStatus.PENDING },
         select: { claimId: true },
         take: 500,
-      })
-      .catch(() => []);
+      });
+    } catch {
+      // The database isn't reachable yet; new uploads still queue themselves.
+      return;
+    }
     stale.forEach(({ claimId }) => this.enqueue(claimId));
   }
 
