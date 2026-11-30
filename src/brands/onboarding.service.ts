@@ -171,8 +171,18 @@ export class OnboardingService {
     userId: string,
     dto: BrandProfileDto,
     resubmit = false,
+    files?: { logo?: Express.Multer.File[]; document?: Express.Multer.File[] },
   ) {
+    const uploaded: string[] = [];
     try {
+      const logo = files?.logo?.[0]
+        ? await this.upload(files.logo[0], true)
+        : undefined;
+      if (logo) uploaded.push(logo.path);
+      const document = files?.document?.[0]
+        ? await this.upload(files.document[0])
+        : undefined;
+      if (document) uploaded.push(document.path);
       return await this.prisma.$transaction(async (tx) => {
         await this.actor(tx, userId);
         const brand = await this.brand(tx, id, userId, true, !resubmit);
@@ -184,6 +194,13 @@ export class OnboardingService {
           where: { id },
           data: {
             ...dto,
+            ...(logo ? { applicationLogoPath: logo.path } : {}),
+            ...(document
+              ? {
+                  businessDocumentPath: document.path,
+                  businessDocumentMimeType: document.mime,
+                }
+              : {}),
             ...(dto.name ? { name: dto.name.trim() } : {}),
             ...(dto.contactEmail
               ? { contactEmail: dto.contactEmail.toLowerCase() }
@@ -193,6 +210,18 @@ export class OnboardingService {
               : {}),
           },
         });
+        const oldFiles = [
+          ...(logo && brand.applicationLogoPath
+            ? [brand.applicationLogoPath]
+            : []),
+          ...(document && brand.businessDocumentPath
+            ? [brand.businessDocumentPath]
+            : []),
+        ];
+        if (oldFiles.length)
+          await tx.accountDeletionTask.create({
+            data: { receiptPaths: oldFiles },
+          });
         await this.log(
           tx,
           userId,
@@ -202,6 +231,7 @@ export class OnboardingService {
         return { success: true };
       });
     } catch (error) {
+      await this.cleanup(uploaded);
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
@@ -209,6 +239,26 @@ export class OnboardingService {
         throw new ConflictException('Brand name already exists');
       throw error;
     }
+  }
+  async adminDetail(id: string) {
+    const brand = await this.prisma.brand.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        status: true,
+        contactName: true,
+        contactEmail: true,
+        contactPhone: true,
+        websiteUrl: true,
+        reviewReason: true,
+        reviewedAt: true,
+        createdAt: true,
+      },
+    });
+    if (!brand) throw new NotFoundException();
+    return brand;
   }
   adminList() {
     return this.prisma.brand.findMany({
