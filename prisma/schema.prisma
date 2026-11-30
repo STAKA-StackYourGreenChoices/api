@@ -127,22 +127,27 @@ model OrderItem {
 }
 
 model Brand {
-  id              String           @id @default(uuid())
-  name            String           @unique
-  logoUrl         String?
-  description     String?
-  createdAt       DateTime         @default(now())
-  products        Product[]
-  status          BrandStatus      @default(PENDING)
-  contactName     String?
-  contactEmail    String?
-  contactPhone    String?
-  websiteUrl      String?
-  members         BrandMember[]
-  invites         BrandInvite[]
-  auditLogs       AuditLog[]
-  ownershipClaims OwnershipClaim[]
-  updatedAt       DateTime         @default(now()) @updatedAt
+  businessDocumentPath     String?
+  businessDocumentMimeType String?
+  applicationLogoPath      String?
+  reviewReason             String?
+  reviewedAt               DateTime?
+  id                       String           @id @default(uuid())
+  name                     String           @unique
+  logoUrl                  String?
+  description              String?
+  createdAt                DateTime         @default(now())
+  products                 Product[]
+  status                   BrandStatus      @default(PENDING)
+  contactName              String?
+  contactEmail             String?
+  contactPhone             String?
+  websiteUrl               String?
+  members                  BrandMember[]
+  invites                  BrandInvite[]
+  auditLogs                AuditLog[]
+  ownershipClaims          OwnershipClaim[]
+  updatedAt                DateTime         @default(now()) @updatedAt
 
   @@index([status, createdAt])
 }
