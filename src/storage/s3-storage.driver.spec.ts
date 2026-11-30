@@ -57,9 +57,9 @@ describe('S3StorageDriver', () => {
     );
   });
 
-  it('ignores errors when deleting', async () => {
+  it('propagates delete failures so durable cleanup can retry', async () => {
     send.mockRejectedValue(new Error('boom'));
-    await expect(driver.delete('receipts/a.pdf')).resolves.toBeUndefined();
+    await expect(driver.delete('receipts/a.pdf')).rejects.toThrow('boom');
     expect(send.mock.calls[0][0]).toBeInstanceOf(DeleteObjectCommand);
   });
 

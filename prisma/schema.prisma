@@ -263,6 +263,18 @@ enum OtpPurpose {
   LINK_PHONE
 }
 
+/// Durable cleanup outbox. No personal identifiers; userId refers to a tombstone.
+model AccountDeletionTask {
+  id           String   @id @default(uuid())
+  userId       String?
+  receiptPaths String[]
+  attempts     Int      @default(0)
+  availableAt  DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([availableAt])
+}
+
 model OtpChallenge {
   id         String     @id @default(uuid())
   phone      String

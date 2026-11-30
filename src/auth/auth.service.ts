@@ -166,7 +166,7 @@ export class AuthService {
     const password = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.$transaction(async (transaction) => {
       await transaction.user.update({
-        where: { id: userId },
+        where: { id: userId, deletedAt: null, status: Status.ACTIVE },
         data: { password },
       });
       await transaction.refreshToken.deleteMany({ where: { userId } });
@@ -195,7 +195,7 @@ export class AuthService {
     const resetToken = randomBytes(32).toString('hex');
     const resetExpiry = new Date(Date.now() + this.getPasswordResetLifetime());
     await this.prisma.user.update({
-      where: { id: user.id },
+      where: { id: user.id, deletedAt: null, status: Status.ACTIVE },
       data: {
         passwordResetToken: resetToken,
         passwordResetExpiry: resetExpiry,
@@ -229,7 +229,7 @@ export class AuthService {
     const password = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.$transaction(async (transaction) => {
       await transaction.user.update({
-        where: { id: user.id },
+        where: { id: user.id, deletedAt: null, status: Status.ACTIVE },
         data: {
           password,
           passwordResetToken: null,
@@ -273,7 +273,7 @@ export class AuthService {
 
     const token = randomBytes(32).toString('hex');
     await this.prisma.user.update({
-      where: { id: userId },
+      where: { id: userId, deletedAt: null, status: Status.ACTIVE },
       data: { emailVerificationToken: token },
     });
     await this.authEmails.sendVerification(user.email, user.name, token);

@@ -83,9 +83,9 @@ export class S3StorageDriver implements StorageDriver {
   }
 
   async delete(key: string): Promise<void> {
-    await this.client
-      .send(new DeleteObjectCommand({ Bucket: this.settings.bucket, Key: key }))
-      .catch(() => undefined);
+    await this.client.send(
+      new DeleteObjectCommand({ Bucket: this.settings.bucket, Key: key }),
+    );
   }
 
   signedUrl(key: string, options: SignedUrlOptions): Promise<string> {

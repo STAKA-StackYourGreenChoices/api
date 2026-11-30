@@ -40,6 +40,14 @@ export class OtpService {
     const purpose = userId ? OtpPurpose.LINK_PHONE : OtpPurpose.SIGN_IN;
     await this.prisma.$transaction(async (tx) => {
       await this.lockPhone(tx, phone);
+      if (userId) {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+        const user = await tx.user.findFirst({
+          where: { id: userId, deletedAt: null, status: Status.ACTIVE },
+          select: { id: true },
+        });
+        if (!user) throw new UnauthorizedException();
+      }
       await tx.otpChallenge.updateMany({
         where: { phone, purpose, userId: userId ?? null, consumedAt: null },
         data: { consumedAt: new Date() },

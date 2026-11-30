@@ -136,6 +136,13 @@ export class OwnershipService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
+        // Serialize uploads with deletion so no receipt escapes its cleanup job.
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${card.userId} FOR NO KEY UPDATE`;
+        const owner = await tx.user.findFirst({
+          where: { id: card.userId, deletedAt: null, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (!owner) throw new ForbiddenException('Account is unavailable');
         // Lock the card row so two uploads can't both pass the checks below.
         await tx.$queryRaw`SELECT id FROM "DigitalCard" WHERE id = ${card.id} FOR UPDATE`;
         const fresh = await tx.digitalCard.findUniqueOrThrow({
@@ -178,7 +185,13 @@ export class OwnershipService {
         });
       });
     } catch (error) {
-      await this.receipts.remove(stored.path);
+      try {
+        await this.receipts.remove(stored.path);
+      } catch {
+        await this.prisma.accountDeletionTask.create({
+          data: { receiptPaths: [stored.path] },
+        });
+      }
       throw error;
     }
 
@@ -387,7 +400,7 @@ export class OwnershipService {
     return summarizeOwnership(claims, verifiedAt);
   }
 
-  /** Attempt numbers (1–5) for the receipt claims on a page, in one query. */
+  /** Attempt numbers (1-5) for the receipt claims on a page, in one query. */
   private async receiptAttemptNumbers(rows: ClaimRow[]) {
     const pairs = rows
       .filter((row) => row.method === ClaimMethod.RECEIPT)

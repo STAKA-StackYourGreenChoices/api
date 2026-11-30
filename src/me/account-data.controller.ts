@@ -1,4 +1,4 @@
-import { Controller, Get, Header } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -7,13 +7,44 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AccountDataService } from './account-data.service';
+import { AccountDeletionService } from './account-deletion.service';
+import { DeleteAccountDto } from './delete-account.dto';
+import { LimitAttempts } from '../auth/attempts/limit-attempts.decorator';
+import { ApiBadRequestResponse, ApiConflictResponse } from '@nestjs/swagger';
 
 @Controller('me')
 @ApiTags('me')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse()
 export class AccountDataController {
-  constructor(private readonly data: AccountDataService) {}
+  constructor(
+    private readonly data: AccountDataService,
+    private readonly deletion: AccountDeletionService,
+  ) {}
+  @Delete()
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({
+    description:
+      'Account anonymized, sessions and shares revoked; receipt cleanup scheduled',
+    schema: {
+      type: 'object',
+      properties: { success: { type: 'boolean', example: true } },
+      required: ['success'],
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'Provide exactly one confirmation method',
+  })
+  @ApiConflictResponse({ description: 'Phone changed concurrently; retry' })
+  @LimitAttempts({
+    scope: 'delete-account',
+    identity: 'user',
+    limit: 5,
+    failuresOnly: true,
+  })
+  delete(@CurrentUser() user: { id: string }, @Body() dto: DeleteAccountDto) {
+    return this.deletion.delete(user.id, dto);
+  }
   @Get('export')
   @Header('Cache-Control', 'no-store')
   @Header('Content-Disposition', 'attachment; filename="staka-data.json"')

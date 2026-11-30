@@ -2092,6 +2092,71 @@
         ]
       }
     },
+    "/me": {
+      "delete": {
+        "operationId": "AccountDataController_delete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account anonymized, sessions and shares revoked; receipt cleanup scheduled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Provide exactly one confirmation method"
+          },
+          "401": {
+            "description": ""
+          },
+          "409": {
+            "description": "Phone changed concurrently; retry"
+          },
+          "429": {
+            "description": "Attempt limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another attempt is allowed",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/me/export": {
       "get": {
         "operationId": "AccountDataController_export",
@@ -3807,6 +3872,23 @@
         "required": [
           "newPassword"
         ]
+      },
+      "DeleteAccountDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Current password; omit when using OTP"
+          },
+          "challengeId": {
+            "type": "string",
+            "description": "SIGN_IN challenge requested for your verified phone"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        }
       },
       "VerifyOtpDto": {
         "type": "object",

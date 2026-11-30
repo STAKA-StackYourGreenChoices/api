@@ -250,7 +250,7 @@ describe('AuthService (unit)', () => {
       });
       expect(prisma.user.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: user.id },
+          where: { id: user.id, deletedAt: null, status: Status.ACTIVE },
           data: expect.objectContaining({ password: expect.any(String) }),
         }),
       );
@@ -276,7 +276,7 @@ describe('AuthService (unit)', () => {
       expect(JSON.stringify(result)).not.toMatch(/[0-9a-f]{64}/);
       expect(prisma.user.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: user.id },
+          where: { id: user.id, deletedAt: null, status: Status.ACTIVE },
           data: {
             passwordResetToken: expect.any(String),
             passwordResetExpiry: expect.any(Date),

@@ -178,7 +178,7 @@ docker build -t api:local .
 `prisma` is a **production** dependency on purpose — the image runs
 `prisma migrate deploy` at startup, after dev dependencies are pruned.
 
-## Account data export (STA-26, part 1)
+## Account export and deletion (STA-26)
 
 `GET /me/export` requires a bearer token and downloads a private JSON snapshot
 (`Cache-Control: no-store`). It contains the current user's profile, cards with
@@ -186,6 +186,19 @@ variant information, claims, active/revoked shares, orders, and OTP metadata.
 Password hashes, refresh/reset/verification tokens, OTP hashes, receipt files,
 and receipt storage locations are excluded. A repeatable-read transaction keeps
 the snapshot consistent. Data belonging to other users is excluded.
+
+`DELETE /me` accepts either `{ "password": "current password" }` or
+`{ "challengeId": "UUID", "code": "123456" }` using a fresh sign-in OTP for the
+current verified phone. It returns `{ "success": true }` after anonymizing the
+account, revoking tokens/shares and scheduling receipt cleanup. Clear client
+credentials after success. Deleted users cannot authenticate and their public tags
+return 404; tag responses are not cached.
+
+Run `pnpm migrate:deploy` before deploying: `AccountDeletionTask` stores durable
+cleanup jobs. The API polls every minute and retries storage errors indefinitely
+with backoff capped at an hour. Monitor pending job count/age and keep a worker
+running with access to the configured storage. See [compliance notes](docs/compliance.md)
+for retained records, signed-link expiry, backups and app-store release obligations.
 
 ## Database migrations
 

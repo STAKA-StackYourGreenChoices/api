@@ -23,7 +23,7 @@ export interface StorageDriver {
   readonly name: 'local' | 's3';
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject>;
-  /** Best effort: missing files are not an error. */
+  /** Idempotent: missing files succeed; other errors must propagate for retries. */
   delete(key: string): Promise<void>;
   /** A link anyone holding it can use until it expires. */
   signedUrl(key: string, options: SignedUrlOptions): Promise<string>;

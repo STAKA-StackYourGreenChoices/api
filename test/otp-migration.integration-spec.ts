@@ -53,6 +53,18 @@ describe('OTP migration on v1 data', () => {
           `SELECT COUNT(*) FROM "User" WHERE email IS NULL AND password IS NULL`,
         ),
       ).toContain('2');
+      // D3 adds an empty outbox without changing existing v1 account data.
+      expect(await sql(`SELECT COUNT(*) FROM "AccountDeletionTask"`)).toContain(
+        '0',
+      );
+      await sql(
+        `INSERT INTO "AccountDeletionTask" (id,"userId","receiptPaths") VALUES ('cleanup','legacy',ARRAY['receipts/legacy.pdf'])`,
+      );
+      expect(
+        await sql(
+          `SELECT attempts, cardinality("receiptPaths") FROM "AccountDeletionTask" WHERE id='cleanup'`,
+        ),
+      ).toContain('0|1');
     } finally {
       await container.stop();
     }

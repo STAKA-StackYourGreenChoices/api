@@ -56,7 +56,7 @@ describe('Public endpoints (e2e)', () => {
     await stopTestDatabase();
   });
 
-  it('serves a shared tag to any origin with a public cache header', async () => {
+  it('serves a shared tag to any origin without caching revocable personal data', async () => {
     const res = await http()
       .get(`/public/tags/${slug}`)
       .set('Origin', 'https://someone-elses-blog.example')
@@ -64,7 +64,7 @@ describe('Public endpoints (e2e)', () => {
 
     expect(res.headers['access-control-allow-origin']).toBe('*');
     expect(res.headers['access-control-allow-credentials']).toBeUndefined();
-    expect(res.headers['cache-control']).toBe('public, max-age=60');
+    expect(res.headers['cache-control']).toBe('no-store');
     expect(res.headers['x-ratelimit-limit']).toBe('60');
     expect(res.body.ownerFirstName).toBe('Asha');
   });

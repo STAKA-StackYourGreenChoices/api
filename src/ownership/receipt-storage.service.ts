@@ -94,7 +94,7 @@ export class ReceiptStorageService {
     });
   }
 
-  /** Best effort: used to clean up after a failed save, and on deletion. */
+  /** Idempotent deletion; storage failures propagate so callers can retry. */
   async remove(path: string): Promise<void> {
     await this.storage.delete(path);
   }
