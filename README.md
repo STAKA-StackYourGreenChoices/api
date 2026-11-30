@@ -178,7 +178,16 @@ docker build -t api:local .
 `prisma` is a **production** dependency on purpose — the image runs
 `prisma migrate deploy` at startup, after dev dependencies are pruned.
 
-## Migrations
+## Account data export (STA-26, part 1)
+
+`GET /me/export` requires a bearer token and downloads a private JSON snapshot
+(`Cache-Control: no-store`). It contains the current user's profile, cards with
+variant information, claims, active/revoked shares, orders, and OTP metadata.
+Password hashes, refresh/reset/verification tokens, OTP hashes, receipt files,
+and receipt storage locations are excluded. A repeatable-read transaction keeps
+the snapshot consistent. Data belonging to other users is excluded.
+
+## Database migrations
 
 ```bash
 pnpm migrate:dev --name add_refunds

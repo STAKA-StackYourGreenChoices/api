@@ -2092,6 +2092,88 @@
         ]
       }
     },
+    "/me/export": {
+      "get": {
+        "operationId": "AccountDataController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Private JSON export of profile, cards, claims, shares, orders and OTP metadata. Excludes credentials, code hashes and receipt files/locations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schemaVersion",
+                    "exportedAt",
+                    "profile",
+                    "cards",
+                    "claims",
+                    "shares",
+                    "orders",
+                    "otpChallenges"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "exportedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "profile": {
+                      "type": "object"
+                    },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "claims": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "shares": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "otpChallenges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/auth/otp/request": {
       "post": {
         "operationId": "OtpController_request",
