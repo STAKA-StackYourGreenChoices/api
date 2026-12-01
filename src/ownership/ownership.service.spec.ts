@@ -46,7 +46,7 @@ describe('OwnershipService (unit)', () => {
     userId: 'user-1',
     productId: 'prod-1',
     ownershipVerifiedAt: null,
-    product: { sku: 'SKU-1' },
+    product: { sku: 'SKU-1', brandId: 'brand-1' },
   };
   let service: OwnershipService;
 

@@ -68,6 +68,7 @@ describe('Account export', () => {
           userId,
           productId: product.id,
           method: 'RECEIPT',
+          brandId: brand.id,
           receiptPath: 'receipts/private.jpg',
         },
       });

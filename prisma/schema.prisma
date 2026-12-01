@@ -57,6 +57,12 @@ enum ProductCategory {
 }
 
 model User {
+  brandMemberships       BrandMember[]
+  sentBrandInvites       BrandInvite[]    @relation("InviteSender")
+  acceptedBrandInvites   BrandInvite[]    @relation("InviteAcceptor")
+  auditLogs              AuditLog[]
+  claimDisputes          ClaimDispute[]   @relation("DisputeOwner")
+  resolvedDisputes       ClaimDispute[]   @relation("DisputeResolver")
   id                     String           @id @default(uuid())
   email                  String?          @unique
   name                   String
@@ -121,17 +127,131 @@ model OrderItem {
 }
 
 model Brand {
-  id          String    @id @default(uuid())
-  name        String    @unique
-  logoUrl     String?
-  description String?
-  createdAt   DateTime  @default(now())
-  products    Product[]
+  id              String           @id @default(uuid())
+  name            String           @unique
+  logoUrl         String?
+  description     String?
+  createdAt       DateTime         @default(now())
+  products        Product[]
+  status          BrandStatus      @default(PENDING)
+  contactName     String?
+  contactEmail    String?
+  contactPhone    String?
+  websiteUrl      String?
+  members         BrandMember[]
+  invites         BrandInvite[]
+  auditLogs       AuditLog[]
+  ownershipClaims OwnershipClaim[]
+  updatedAt       DateTime         @default(now()) @updatedAt
+
+  @@index([status, createdAt])
+}
+
+enum BrandStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+enum BrandMemberRole {
+  OWNER
+  MEMBER
+}
+
+model BrandMember {
+  id        String          @id @default(uuid())
+  brandId   String
+  brand     Brand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      BrandMemberRole @default(MEMBER)
+  createdAt DateTime        @default(now())
+
+  @@unique([brandId, userId])
+  @@index([userId])
+}
+
+model BrandInvite {
+  id           String          @id @default(uuid())
+  brandId      String
+  brand        Brand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  email        String?
+  phone        String?
+  role         BrandMemberRole @default(MEMBER)
+  /// Persist a hash, never the bearer invitation token.
+  tokenHash    String          @unique
+  invitedById  String?
+  invitedBy    User?           @relation("InviteSender", fields: [invitedById], references: [id], onDelete: SetNull)
+  acceptedById String?
+  acceptedBy   User?           @relation("InviteAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@index([brandId, createdAt])
+  @@index([invitedById])
+  @@index([acceptedById])
+  @@index([email])
+  @@index([phone])
+  @@index([expiresAt])
+}
+
+/// Metadata must exclude credentials, receipt contents and unnecessary personal data.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  brandId    String?
+  brand      Brand?   @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([brandId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+}
+
+enum ClaimDecidedBy {
+  SYSTEM
+  BRAND
+  ADMIN
+}
+
+enum ClaimDisputeStatus {
+  OPEN
+  UPHELD
+  OVERTURNED
+}
+
+model ClaimDispute {
+  id               String             @id @default(uuid())
+  claimId          String             @unique
+  claim            OwnershipClaim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User               @relation("DisputeOwner", fields: [userId], references: [id], onDelete: Cascade)
+  reason           String
+  status           ClaimDisputeStatus @default(OPEN)
+  resolvedById     String?
+  resolvedBy       User?              @relation("DisputeResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolutionReason String?
+  resolvedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @default(now()) @updatedAt
+
+  @@index([userId])
+  @@index([resolvedById])
+  @@index([status, createdAt])
 }
 
 /// A style. Each size/colour is a ProductVariant with its own barcode and SKU.
 /// `gtin` and `sku` mirror the primary variant so v1 clients keep working.
 model Product {
+  hidden             Boolean             @default(false)
   id                 String              @id @default(uuid())
   gtin               String              @unique
   sku                String              @unique
@@ -224,27 +344,32 @@ model DigitalCard {
 
 /// Proof that a user bought a product. Approving one verifies their card.
 model OwnershipClaim {
-  id              String      @id @default(uuid())
+  brandId         String
+  brand           Brand           @relation(fields: [brandId], references: [id])
+  decidedBy       ClaimDecidedBy?
+  dispute         ClaimDispute?
+  id              String          @id @default(uuid())
   userId          String
-  user            User        @relation("ClaimOwner", fields: [userId], references: [id], onDelete: Cascade)
+  user            User            @relation("ClaimOwner", fields: [userId], references: [id], onDelete: Cascade)
   productId       String
-  product         Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product         Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   method          ClaimMethod
-  status          ClaimStatus @default(PENDING)
+  status          ClaimStatus     @default(PENDING)
   /// ORDER_MATCH: the paid order that contained the product.
   orderId         String?
-  order           Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  order           Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
   /// RECEIPT: path of the uploaded file, relative to UPLOADS_DIR. Never public.
   receiptPath     String?
   receiptMimeType String?
   rejectionReason String?
   reviewedById    String?
-  reviewedBy      User?       @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedBy      User?           @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedAt      DateTime?
-  createdAt       DateTime    @default(now())
+  createdAt       DateTime        @default(now())
 
   @@index([userId, productId])
   @@index([status, createdAt])
+  @@index([brandId, status, createdAt])
 }
 
 /// A public link to a verified card. One per card; revoking keeps the row so
