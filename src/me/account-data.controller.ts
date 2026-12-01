@@ -67,6 +67,7 @@ export class AccountDataController {
         'brandContacts',
         'claimDisputes',
         'auditLogs',
+        'events',
       ],
       properties: {
         schemaVersion: { type: 'integer', example: 1 },
@@ -82,6 +83,7 @@ export class AccountDataController {
         brandContacts: { type: 'array', items: { type: 'object' } },
         claimDisputes: { type: 'array', items: { type: 'object' } },
         auditLogs: { type: 'array', items: { type: 'object' } },
+        events: { type: 'array', items: { type: 'object' } },
       },
     },
   })

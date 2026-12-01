@@ -165,13 +165,11 @@ export class EventsService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
   topProducts(brandId?: string) {
-    return this.prisma.event.groupBy({
-      by: ['cardId'],
-      where: { brandId, cardId: { not: null } },
-      _count: { _all: true },
-      orderBy: { _count: { cardId: 'desc' } },
-      take: 20,
-    });
+    return this.prisma.$queryRaw<
+      { productId: string; name: string; events: number }[]
+    >(
+      Prisma.sql`SELECT p.id AS "productId",p.name,COUNT(*)::integer AS events FROM "Event" e JOIN "DigitalCard" c ON c.id=e."cardId" JOIN "Product" p ON p.id=c."productId" ${brandId ? Prisma.sql`WHERE e."brandId"=${brandId}` : Prisma.empty} GROUP BY p.id,p.name ORDER BY COUNT(*) DESC,p.id LIMIT 20`,
+    );
   }
   rollup(): Promise<void> {
     if (!this.running)
