@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
 import { EventsService } from './events.service';
+import { RateLimitModule } from '../rate-limit/rate-limit.module';
 
-@Module({ providers: [EventsService], exports: [EventsService] })
+@Module({
+  imports: [RateLimitModule],
+  providers: [EventsService],
+  exports: [EventsService],
+})
 export class EventsModule {}

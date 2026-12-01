@@ -57,6 +57,7 @@ enum ProductCategory {
 }
 
 model User {
+  events                 Event[]
   brandMemberships       BrandMember[]
   sentBrandInvites       BrandInvite[]    @relation("InviteSender")
   acceptedBrandInvites   BrandInvite[]    @relation("InviteAcceptor")
@@ -127,6 +128,7 @@ model OrderItem {
 }
 
 model Brand {
+  events                   Event[]
   businessDocumentPath     String?
   businessDocumentMimeType String?
   applicationLogoPath      String?
@@ -327,6 +329,7 @@ model SustainabilityInfo {
 }
 
 model DigitalCard {
+  events              Event[]
   id                  String          @id @default(uuid())
   productId           String
   product             Product         @relation(fields: [productId], references: [id])
@@ -391,6 +394,35 @@ model ShareLink {
 enum OtpPurpose {
   SIGN_IN
   LINK_PHONE
+}
+
+model Event {
+  id          String       @id @default(uuid())
+  userId      String?
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  cardId      String?
+  card        DigitalCard? @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  brandId     String?
+  brand       Brand?       @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  type        String
+  channel     String       @default("direct")
+  dedupeKey   String?      @unique
+  visitorHash String?
+  createdAt   DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@index([brandId, createdAt])
+  @@index([cardId, type, createdAt])
+}
+
+model EventDaily {
+  day     DateTime @db.Date
+  brandId String   @default("")
+  type    String
+  channel String
+  count   Int
+
+  @@id([day, brandId, type, channel])
 }
 
 /// Durable cleanup outbox. No personal identifiers; userId refers to a tombstone.
