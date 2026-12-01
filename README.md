@@ -202,6 +202,9 @@ for retained records, signed-link expiry, backups and app-store release obligati
 
 ## Database migrations
 
+Brand schema, guard usage, `/auth/me` memberships and D3 account lifecycle behavior
+are documented in [D4 brand foundations](docs/brand-foundations.md).
+
 ```bash
 pnpm migrate:dev --name add_refunds
 ```

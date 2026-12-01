@@ -383,7 +383,7 @@ export class ProductImportService {
       async (tx) => {
         for (const name of brandsCreated) {
           const brand = await tx.brand.create({
-            data: { name },
+            data: { name, status: 'ACTIVE' },
             select: { id: true },
           });
           brandIds.set(name, brand.id);
