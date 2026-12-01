@@ -29,7 +29,7 @@ export class MailService {
     if (smtpUrl) this.transporter = createTransport(smtpUrl);
   }
 
-  async send(message: MailMessage): Promise<void> {
+  async send(message: MailMessage, strict = false): Promise<void> {
     if (!this.transporter) {
       this.logger.log(
         `SMTP_URL not set; email not sent.\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}`,
@@ -40,6 +40,7 @@ export class MailService {
     try {
       await this.transporter.sendMail({ from: this.from, ...message });
     } catch (error) {
+      if (strict) throw error;
       // A mail outage must not turn into a 500 that tells the caller whether
       // an account exists. Log it and let monitoring pick it up.
       this.logger.error(

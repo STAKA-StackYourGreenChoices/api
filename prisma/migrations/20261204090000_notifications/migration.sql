@@ -1,0 +1,6 @@
+CREATE TABLE "DeviceToken" ("id" TEXT PRIMARY KEY,"userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,"token" TEXT NOT NULL UNIQUE,"platform" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE INDEX "DeviceToken_userId_idx" ON "DeviceToken"("userId");
+CREATE TABLE "NotificationSettings" ("userId" TEXT PRIMARY KEY REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,"push" BOOLEAN NOT NULL DEFAULT true,"email" BOOLEAN NOT NULL DEFAULT true,"brandClaims" BOOLEAN NOT NULL DEFAULT true);
+CREATE TABLE "Notification" ("id" TEXT PRIMARY KEY,"userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,"kind" TEXT NOT NULL,"title" TEXT NOT NULL,"body" TEXT NOT NULL,"dedupeKey" TEXT NOT NULL UNIQUE,"readAt" TIMESTAMP(3),"pushSentAt" TIMESTAMP(3),"emailSentAt" TIMESTAMP(3),"deliveredAt" TIMESTAMP(3),"attempts" INTEGER NOT NULL DEFAULT 0,"availableAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "Notification_userId_createdAt_idx" ON "Notification"("userId","createdAt");
+CREATE INDEX "Notification_deliveredAt_availableAt_idx" ON "Notification"("deliveredAt","availableAt");
