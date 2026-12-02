@@ -57,6 +57,8 @@ enum ProductCategory {
 }
 
 model User {
+  pointsBalance          Int                   @default(0)
+  pointsEntries          PointsEntry[]
   devices                DeviceToken[]
   notifications          Notification[]
   notificationSettings   NotificationSettings?
@@ -466,6 +468,33 @@ model Notification {
 
   @@index([userId, createdAt])
   @@index([deliveredAt, availableAt])
+}
+
+model RewardRule {
+  key       String   @id
+  points    Int
+  dailyCap  Int      @default(100)
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+model PointsEntry {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId    String?
+  ruleKey    String?
+  actionKey  String    @unique
+  amount     Int
+  remaining  Int       @default(0)
+  reason     String?
+  expiresAt  DateTime?
+  reversedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, brandId, createdAt])
+  @@index([expiresAt, remaining])
 }
 
 /// Durable cleanup outbox. No personal identifiers; userId refers to a tombstone.

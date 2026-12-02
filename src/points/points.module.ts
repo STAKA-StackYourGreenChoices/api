@@ -1,5 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { PointsService } from './points.service';
+import { AuditModule } from '../audit/audit.module';
 
-@Module({ providers: [PointsService], exports: [PointsService] })
+@Global()
+@Module({
+  imports: [AuditModule],
+  providers: [PointsService],
+  exports: [PointsService],
+})
 export class PointsModule {}
