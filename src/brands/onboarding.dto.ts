@@ -10,13 +10,17 @@ import {
 } from 'class-validator';
 import { BrandMemberRole } from '../../generated/prisma';
 export class ApplicationDto {
-  @ApiProperty() @IsString() @Length(1, 100) name!: string;
+  @ApiProperty() @IsString() @Length(1, 100) @Matches(/\S/) name!: string;
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   @Length(0, 1000)
   description?: string;
-  @ApiProperty() @IsString() @Length(1, 100) contactName!: string;
+  @ApiProperty()
+  @IsString()
+  @Length(1, 100)
+  @Matches(/\S/)
+  contactName!: string;
   @ApiProperty() @IsEmail() contactEmail!: string;
   @ApiPropertyOptional()
   @IsOptional()
@@ -27,7 +31,9 @@ export class ApplicationDto {
   @IsUrl({ protocols: ['https', 'http'], require_protocol: true })
   websiteUrl?: string;
 }
-export class BrandProfileDto extends PartialType(ApplicationDto) {}
+export class BrandProfileDto extends PartialType(ApplicationDto, {
+  skipNullProperties: false,
+}) {}
 export class ReviewBrandDto {
   @ApiProperty({ enum: ['approve', 'reject', 'suspend', 'reinstate'] })
   @IsEnum({

@@ -202,6 +202,26 @@ export class AccountDataService {
           brandContacts,
           claimDisputes,
           auditLogs,
+          points: await tx.pointsEntry.findMany({
+            where: { userId },
+            select: {
+              id: true,
+              brandId: true,
+              ruleKey: true,
+              amount: true,
+              remaining: true,
+              reason: true,
+              expiresAt: true,
+              reversedAt: true,
+              createdAt: true,
+            },
+          }),
+          pointsBalance: (
+            await tx.user.findUniqueOrThrow({
+              where: { id: userId },
+              select: { pointsBalance: true },
+            })
+          ).pointsBalance,
           notifications: await tx.notification.findMany({
             where: { userId },
             select: {

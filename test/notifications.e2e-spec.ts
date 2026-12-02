@@ -89,4 +89,57 @@ describe('Notifications', () => {
     expect(await prisma.deviceToken.count()).toBe(0);
     expect(await prisma.notification.count()).toBe(0);
   });
+  it('batches a closed hour of claims once and honors brand notification preferences', async () => {
+    const owner = await prisma.user.create({ data: { name: 'Brand owner' } });
+    const muted = await prisma.user.create({
+      data: {
+        name: 'Muted member',
+        notificationSettings: { create: { brandClaims: false } },
+      },
+    });
+    const shopper = await prisma.user.create({ data: { name: 'Shopper' } });
+    const brand = await prisma.brand.create({
+      data: {
+        name: 'Claims batch',
+        status: 'ACTIVE',
+        members: {
+          create: [
+            { userId: owner.id, role: 'OWNER' },
+            { userId: muted.id, role: 'MEMBER' },
+          ],
+        },
+      },
+    });
+    const product = await prisma.product.create({
+      data: {
+        name: 'Batch piece',
+        brandId: brand.id,
+        sku: 'BATCH',
+        gtin: '00614141000418',
+      },
+    });
+    const hour = new Date();
+    hour.setUTCMinutes(0, 0, 0);
+    hour.setUTCHours(hour.getUTCHours() - 1);
+    await prisma.ownershipClaim.createMany({
+      data: [owner.id, shopper.id].map((userId) => ({
+        userId,
+        productId: product.id,
+        brandId: brand.id,
+        method: 'RECEIPT' as const,
+        status: 'PENDING' as const,
+        createdAt: hour,
+      })),
+    });
+    await notifications.batchClaims();
+    await notifications.batchClaims();
+    const jobs = await prisma.notification.findMany({
+      where: { kind: 'BRAND_CLAIMS' },
+    });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      userId: owner.id,
+      body: '2 claim(s) are waiting for your brand to review.',
+    });
+  });
 });

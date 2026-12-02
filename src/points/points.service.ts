@@ -12,7 +12,7 @@ import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 
-/** Placeholder for the points ledger in D8. */
+/** Serializes ledger changes with account deletion and concurrent awards. */
 @Injectable()
 export class PointsService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -44,6 +44,65 @@ export class PointsService implements OnApplicationBootstrap, OnModuleDestroy {
     const expiry = new Date();
     expiry.setUTCFullYear(expiry.getUTCFullYear() + 1);
     return expiry;
+  }
+  async pieceVerified(userId: string, productId: string) {
+    const card = await this.prisma.digitalCard.findFirst({
+      where: {
+        userId,
+        productId,
+        ownershipVerifiedAt: { not: null },
+        user: { deletedAt: null, status: 'ACTIVE' },
+      },
+      select: { id: true, product: { select: { brandId: true } } },
+    });
+    if (card)
+      return this.earn(userId, 'PIECE_VERIFIED', card.id, card.product.brandId);
+    return null;
+  }
+  wardrobeShared(
+    userId: string,
+    shareId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    void shareId;
+    return this.earn(userId, 'WARDROBE_SHARED', userId, undefined, tx);
+  }
+  async reconcile() {
+    let cursor: string | undefined;
+    for (;;) {
+      const cards = await this.prisma.digitalCard.findMany({
+        where: {
+          ownershipVerifiedAt: { not: null },
+          user: { deletedAt: null, status: 'ACTIVE' },
+        },
+        orderBy: { id: 'asc' },
+        take: 100,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: {
+          id: true,
+          userId: true,
+          product: { select: { brandId: true } },
+          shareLink: { select: { id: true } },
+        },
+      });
+      if (!cards.length) break;
+      for (const card of cards) {
+        await this.earn(
+          card.userId,
+          'PIECE_VERIFIED',
+          card.id,
+          card.product.brandId,
+        );
+        if (card.shareLink)
+          await this.earn(
+            card.userId,
+            'FIRST_SHARE',
+            card.id,
+            card.product.brandId,
+          );
+      }
+      cursor = cards[cards.length - 1].id;
+    }
   }
   async earn(
     userId: string,
@@ -285,6 +344,7 @@ export class PointsService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.running;
   }
   private async expireBatch() {
+    await this.reconcile();
     const users = await this.prisma.pointsEntry.findMany({
       where: {
         remaining: { gt: 0 },

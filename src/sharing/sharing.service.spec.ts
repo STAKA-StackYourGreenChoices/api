@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Role } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
+import { PointsService } from '../points/points.service';
 import { newSlug, SharingService } from './sharing.service';
 
 describe('SharingService (unit)', () => {
@@ -19,7 +20,10 @@ describe('SharingService (unit)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new SharingService(prisma as unknown as PrismaService);
+    service = new SharingService(
+      prisma as unknown as PrismaService,
+      { earn: jest.fn() } as unknown as PointsService,
+    );
   });
 
   describe('share', () => {
@@ -43,6 +47,7 @@ describe('SharingService (unit)', () => {
       prisma.digitalCard.findUnique.mockResolvedValue({
         userId: 'user-1',
         ownershipVerifiedAt: new Date(),
+        product: { brandId: 'b' },
         shareLink: { slug: 'abc', createdAt, revokedAt: null },
       });
 
@@ -57,6 +62,7 @@ describe('SharingService (unit)', () => {
       prisma.digitalCard.findUnique.mockResolvedValue({
         userId: 'user-1',
         ownershipVerifiedAt: new Date(),
+        product: { brandId: 'b' },
         shareLink: {
           slug: 'old',
           createdAt: new Date(),

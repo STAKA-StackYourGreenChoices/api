@@ -77,6 +77,16 @@ describe('Brand onboarding', () => {
       .expect(200);
     await review('approve').expect(201);
     await review('approve').expect(409);
+    for (const invalid of [
+      { name: null },
+      { name: '   ' },
+      { contactEmail: null },
+    ])
+      await request(app.getHttpServer())
+        .patch(`/brand/${id}`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send(invalid)
+        .expect(400);
     const invitation = await request(app.getHttpServer())
       .post(`/brand/${id}/invites`)
       .set('Authorization', `Bearer ${owner.accessToken}`)

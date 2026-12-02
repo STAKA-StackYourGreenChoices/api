@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
 
-/** Placeholder for persisted audit records in D5. */
+/** Persists audit records in the caller's transaction when supplied. */
 @Injectable()
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}

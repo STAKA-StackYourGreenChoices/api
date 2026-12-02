@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { PushSender } from './push.sender';
 
-/** Placeholder for notification delivery in D7. */
+/** Delivers durable notification jobs with retries and channel checkpoints. */
 @Injectable()
 export class NotificationsService
   implements OnApplicationBootstrap, OnModuleDestroy

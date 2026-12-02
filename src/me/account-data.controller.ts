@@ -71,6 +71,8 @@ export class AccountDataController {
         'notifications',
         'devices',
         'notificationSettings',
+        'points',
+        'pointsBalance',
       ],
       properties: {
         schemaVersion: { type: 'integer', example: 1 },
@@ -90,6 +92,8 @@ export class AccountDataController {
         notifications: { type: 'array', items: { type: 'object' } },
         devices: { type: 'array', items: { type: 'object' } },
         notificationSettings: { type: 'object' },
+        points: { type: 'array', items: { type: 'object' } },
+        pointsBalance: { type: 'integer' },
       },
     },
   })

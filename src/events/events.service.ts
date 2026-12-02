@@ -10,8 +10,9 @@ import { createHmac } from 'node:crypto';
 import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
+import { PointsService } from '../points/points.service';
 
-/** Placeholder for event tracking in D6. */
+/** Stores private events and aggregates scoped analytics. */
 @Injectable()
 export class EventsService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -21,6 +22,7 @@ export class EventsService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly limits: RateLimitService,
+    private readonly points: PointsService,
   ) {}
   onApplicationBootstrap() {
     this.timer = setInterval(() => {
@@ -107,6 +109,17 @@ export class EventsService implements OnApplicationBootstrap, OnModuleDestroy {
         },
         tx,
       );
+      const views = await tx.event.count({
+        where: { cardId: share.cardId, type: 'VIEW' },
+      });
+      if (views >= 10)
+        await this.points.earn(
+          share.card.userId,
+          'TEN_VIEWS',
+          `${share.cardId}:${Math.floor(views / 10)}`,
+          share.card.product.brandId,
+          tx,
+        );
       return { accepted: true };
     });
   }
