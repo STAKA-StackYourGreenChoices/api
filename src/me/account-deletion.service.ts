@@ -78,6 +78,9 @@ export class AccountDeletionService {
 
   private async erase(tx: Prisma.TransactionClient, user: User) {
     const { id: userId, phone } = user;
+    await tx.notification.deleteMany({ where: { userId } });
+    await tx.deviceToken.deleteMany({ where: { userId } });
+    await tx.notificationSettings.deleteMany({ where: { userId } });
     await tx.event.deleteMany({ where: { userId } });
     await this.eraseBrandData(tx, user);
     const receipts = await tx.ownershipClaim.findMany({

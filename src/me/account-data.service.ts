@@ -202,6 +202,30 @@ export class AccountDataService {
           brandContacts,
           claimDisputes,
           auditLogs,
+          notifications: await tx.notification.findMany({
+            where: { userId },
+            select: {
+              id: true,
+              kind: true,
+              title: true,
+              body: true,
+              readAt: true,
+              createdAt: true,
+            },
+          }),
+          devices: await tx.deviceToken.findMany({
+            where: { userId },
+            select: {
+              id: true,
+              platform: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          }),
+          notificationSettings: (await tx.notificationSettings.findUnique({
+            where: { userId },
+            select: { email: true, push: true, brandClaims: true },
+          })) ?? { email: true, push: true, brandClaims: true },
           events: await tx.event.findMany({
             where: { userId },
             select: {
