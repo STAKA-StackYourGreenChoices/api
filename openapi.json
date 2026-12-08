@@ -451,7 +451,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Matches name, SKU, GTIN or brand name",
+            "description": "Matches name, style code, any variant SKU or GTIN, or brand name",
             "schema": {
               "type": "string"
             }
@@ -463,6 +463,14 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ProductCategory"
             }
           },
           {
@@ -528,10 +536,10 @@
             }
           },
           "400": {
-            "description": "Invalid GTIN or unknown brand"
+            "description": "Invalid GTIN, unknown brand, or a code repeated in the list"
           },
           "409": {
-            "description": "GTIN or SKU already in use"
+            "description": "A GTIN, SKU or shop code belongs to another product. The body names it in `code` and the row in `field`."
           }
         },
         "tags": [
@@ -554,11 +562,11 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Any variant GTIN finds the product; matchedVariant is the scanned size/colour",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProductDto"
+                  "$ref": "#/components/schemas/ProductLookupDto"
                 }
               }
             }
@@ -590,11 +598,11 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Matches any variant SKU or another shop's code for it",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProductDto"
+                  "$ref": "#/components/schemas/ProductLookupDto"
                 }
               }
             }
@@ -744,7 +752,7 @@
             "description": ""
           },
           "409": {
-            "description": "GTIN or SKU already in use"
+            "description": "A code belongs to another product (named in `code`/`field`), or a removed variant has been scanned"
           }
         },
         "tags": [
@@ -2319,6 +2327,22 @@
           }
         }
       },
+      "ProductCategory": {
+        "type": "string",
+        "enum": [
+          "TOPS",
+          "BOTTOMS",
+          "DRESSES",
+          "OUTERWEAR",
+          "KNITWEAR",
+          "ACTIVEWEAR",
+          "INNERWEAR",
+          "FOOTWEAR",
+          "BAGS",
+          "ACCESSORIES",
+          "OTHER"
+        ]
+      },
       "BrandDto": {
         "type": "object",
         "properties": {
@@ -2338,6 +2362,67 @@
         "required": [
           "id",
           "name"
+        ]
+      },
+      "SkuAliasDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "MYN-889911",
+            "description": "Another shop's code"
+          },
+          "source": {
+            "type": "string",
+            "example": "Myntra"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ]
+      },
+      "ProductVariantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "gtin": {
+            "type": "string",
+            "description": "Always the 14-digit GTIN form"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string",
+            "example": "M"
+          },
+          "colour": {
+            "type": "string",
+            "example": "Forest green"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "The variant whose GTIN and SKU the product shows at the top level"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkuAliasDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "gtin",
+          "sku",
+          "isPrimary",
+          "aliases"
         ]
       },
       "SustainabilityInfoDto": {
@@ -2379,10 +2464,11 @@
           },
           "gtin": {
             "type": "string",
-            "description": "Always the 14-digit GTIN form"
+            "description": "Always the 14-digit GTIN form; the primary variant's GTIN"
           },
           "sku": {
-            "type": "string"
+            "type": "string",
+            "description": "The primary variant's SKU"
           },
           "name": {
             "type": "string"
@@ -2393,8 +2479,26 @@
           "imageUrl": {
             "type": "string"
           },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductCategory"
+              }
+            ]
+          },
+          "styleCode": {
+            "type": "string",
+            "example": "TT-TEE-01"
+          },
           "brand": {
             "$ref": "#/components/schemas/BrandDto"
+          },
+          "variants": {
+            "description": "All sizes/colours, primary first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductVariantDto"
+            }
           },
           "sustainabilityInfo": {
             "$ref": "#/components/schemas/SustainabilityInfoDto"
@@ -2414,6 +2518,7 @@
           "sku",
           "name",
           "brand",
+          "variants",
           "createdAt",
           "updatedAt"
         ]
@@ -2442,6 +2547,140 @@
           "total",
           "page",
           "limit"
+        ]
+      },
+      "ProductLookupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "gtin": {
+            "type": "string",
+            "description": "Always the 14-digit GTIN form; the primary variant's GTIN"
+          },
+          "sku": {
+            "type": "string",
+            "description": "The primary variant's SKU"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductCategory"
+              }
+            ]
+          },
+          "styleCode": {
+            "type": "string",
+            "example": "TT-TEE-01"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/BrandDto"
+          },
+          "variants": {
+            "description": "All sizes/colours, primary first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductVariantDto"
+            }
+          },
+          "sustainabilityInfo": {
+            "$ref": "#/components/schemas/SustainabilityInfoDto"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "matchedVariant": {
+            "description": "The size/colour whose GTIN or SKU was looked up. Absent only for products created before variants existed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductVariantDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "gtin",
+          "sku",
+          "name",
+          "brand",
+          "variants",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ImportAction": {
+        "type": "string",
+        "enum": [
+          "CREATE",
+          "UPDATE"
+        ]
+      },
+      "ImportProductDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportAction"
+              }
+            ]
+          },
+          "styleCode": {
+            "type": "string",
+            "description": "Absent when the row had no style_code"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductCategory"
+              }
+            ]
+          },
+          "rows": {
+            "description": "Lines of the file it came from",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "variants": {
+            "type": "number",
+            "description": "Variants in the file for this product"
+          },
+          "newVariants": {
+            "type": "number",
+            "description": "How many of those variants are new"
+          }
+        },
+        "required": [
+          "action",
+          "name",
+          "brandName",
+          "rows",
+          "variants",
+          "newVariants"
         ]
       },
       "ImportRowErrorDto": {
@@ -2477,19 +2716,35 @@
             "type": "number"
           },
           "created": {
-            "type": "number"
+            "type": "number",
+            "description": "Products created"
           },
           "updated": {
+            "type": "number",
+            "description": "Products updated"
+          },
+          "variantsCreated": {
+            "type": "number"
+          },
+          "variantsUpdated": {
             "type": "number"
           },
           "failed": {
-            "type": "number"
+            "type": "number",
+            "description": "Rows skipped because of errors"
           },
           "brandsCreated": {
             "description": "Brands that did not exist and were (or would be) created",
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "products": {
+            "description": "What each product will look like, grouped by style code",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportProductDto"
             }
           },
           "errors": {
@@ -2504,9 +2759,56 @@
           "totalRows",
           "created",
           "updated",
+          "variantsCreated",
+          "variantsUpdated",
           "failed",
           "brandsCreated",
+          "products",
           "errors"
+        ]
+      },
+      "VariantInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "On update: the variant to keep and change. Leave out for a new variant."
+          },
+          "gtin": {
+            "type": "string",
+            "example": "0614141000418",
+            "description": "8, 12, 13 or 14 digits; stored as 14 digits"
+          },
+          "sku": {
+            "type": "string",
+            "example": "TT-TEE-01-M",
+            "maxLength": 64
+          },
+          "size": {
+            "type": "string",
+            "example": "M",
+            "maxLength": 30
+          },
+          "colour": {
+            "type": "string",
+            "example": "Forest green",
+            "maxLength": 50
+          },
+          "aliases": {
+            "example": [
+              "MYN-889911"
+            ],
+            "description": "Other shops' codes for this variant, so order match finds it. Replaces the existing list.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "gtin",
+          "sku"
         ]
       },
       "SustainabilityInput": {
@@ -2551,11 +2853,31 @@
           "gtin": {
             "type": "string",
             "example": "0614141000418",
-            "description": "8, 12, 13 or 14 digits; stored as 14 digits"
+            "description": "Shortcut for a product with one variant. Leave out when sending `variants`."
           },
           "sku": {
             "type": "string",
             "example": "SKU-ECO-01",
+            "maxLength": 64,
+            "description": "Shortcut for a product with one variant. Leave out when sending `variants`."
+          },
+          "variants": {
+            "description": "Every size/colour. The first one is the primary variant. On update the list replaces the current one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantInput"
+            }
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductCategory"
+              }
+            ]
+          },
+          "styleCode": {
+            "type": "string",
+            "example": "TT-TEE-01",
             "maxLength": 64
           },
           "name": {
@@ -2580,8 +2902,6 @@
           }
         },
         "required": [
-          "gtin",
-          "sku",
           "name",
           "brandId"
         ]
@@ -2592,11 +2912,31 @@
           "gtin": {
             "type": "string",
             "example": "0614141000418",
-            "description": "8, 12, 13 or 14 digits; stored as 14 digits"
+            "description": "Shortcut for a product with one variant. Leave out when sending `variants`."
           },
           "sku": {
             "type": "string",
             "example": "SKU-ECO-01",
+            "maxLength": 64,
+            "description": "Shortcut for a product with one variant. Leave out when sending `variants`."
+          },
+          "variants": {
+            "description": "Every size/colour. The first one is the primary variant. On update the list replaces the current one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantInput"
+            }
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductCategory"
+              }
+            ]
+          },
+          "styleCode": {
+            "type": "string",
+            "example": "TT-TEE-01",
             "maxLength": 64
           },
           "name": {
@@ -2727,6 +3067,14 @@
           },
           "product": {
             "$ref": "#/components/schemas/ProductDto"
+          },
+          "variant": {
+            "description": "The size/colour that was scanned",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductVariantDto"
+              }
+            ]
           },
           "ownership": {
             "$ref": "#/components/schemas/OwnershipDto"

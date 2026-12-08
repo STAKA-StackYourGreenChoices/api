@@ -60,8 +60,8 @@ export class OwnershipService {
   }
 
   /**
-   * Verifies instantly when one of the shopper's own PAID orders contains the
-   * product's SKU. A miss creates no claim and uses up no receipt attempts.
+   * Verifies instantly when one of the shopper's own PAID orders contains any
+   * of the product's codes: a variant SKU or another shop's code for one. A miss creates no claim and uses up no receipt attempts.
    */
   async claimByOrder(cardId: string, user: RequestUser): Promise<OwnershipDto> {
     const card = await this.ownCard(cardId, user);
@@ -73,11 +73,12 @@ export class OwnershipService {
       );
     }
 
+    const codes = await this.orderCodes(card.productId, card.product.sku);
     const order = await this.prisma.order.findFirst({
       where: {
         userId: card.userId,
         status: OrderStatus.PAID,
-        items: { some: { sku: card.product.sku } },
+        items: { some: { sku: { in: codes, mode: 'insensitive' } } },
       },
       orderBy: { createdAt: 'desc' },
       select: { id: true },
@@ -333,6 +334,20 @@ export class OwnershipService {
       throw new NotFoundException(`Digital card ${cardId} not found`);
     }
     return card;
+  }
+
+  /** Every code an order line could use for this product. */
+  private async orderCodes(productId: string, productSku: string) {
+    const variants = await this.prisma.productVariant.findMany({
+      where: { productId },
+      select: { sku: true, aliases: { select: { code: true } } },
+    });
+    return [
+      ...new Set([
+        productSku,
+        ...variants.flatMap((v) => [v.sku, ...v.aliases.map((a) => a.code)]),
+      ]),
+    ];
   }
 
   private async summary(
