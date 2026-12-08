@@ -202,6 +202,18 @@ export class AccountDataService {
           brandContacts,
           claimDisputes,
           auditLogs,
+          events: await tx.event.findMany({
+            where: { userId },
+            select: {
+              id: true,
+              type: true,
+              channel: true,
+              cardId: true,
+              brandId: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: 'asc' },
+          }),
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },

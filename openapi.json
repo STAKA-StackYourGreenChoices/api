@@ -2662,7 +2662,8 @@
                     "brandInvites",
                     "brandContacts",
                     "claimDisputes",
-                    "auditLogs"
+                    "auditLogs",
+                    "events"
                   ],
                   "properties": {
                     "schemaVersion": {
@@ -2731,6 +2732,12 @@
                       }
                     },
                     "auditLogs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "events": {
                       "type": "array",
                       "items": {
                         "type": "object"
@@ -2823,6 +2830,271 @@
         },
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/events": {
+      "post": {
+        "operationId": "EventsController_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/public/events": {
+      "post": {
+        "operationId": "EventsController_view",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/me/impact": {
+      "get": {
+        "operationId": "EventsController_impact",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/me/activity": {
+      "get": {
+        "operationId": "EventsController_activity",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/me/cards/{id}/stats": {
+      "get": {
+        "operationId": "EventsController_stats",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/admin/analytics/funnel": {
+      "get": {
+        "operationId": "EventsController_funnel",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/admin/analytics/channels": {
+      "get": {
+        "operationId": "EventsController_channels",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/admin/analytics/top-products": {
+      "get": {
+        "operationId": "EventsController_top",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/brand/{brandId}/analytics/funnel": {
+      "get": {
+        "operationId": "EventsController_brandFunnel",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/brand/{brandId}/analytics/channels": {
+      "get": {
+        "operationId": "EventsController_brandChannels",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/brand/{brandId}/analytics/top-products": {
+      "get": {
+        "operationId": "EventsController_brandTop",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "events"
         ]
       }
     }
@@ -4654,6 +4926,48 @@
         },
         "required": [
           "result"
+        ]
+      },
+      "RecordEventDto": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SCAN",
+              "SHARED"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "whatsapp",
+              "instagram",
+              "facebook",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "cardId",
+          "type",
+          "channel"
+        ]
+      },
+      "PublicEventDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
         ]
       }
     }
