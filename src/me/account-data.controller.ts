@@ -68,6 +68,9 @@ export class AccountDataController {
         'claimDisputes',
         'auditLogs',
         'events',
+        'notifications',
+        'devices',
+        'notificationSettings',
       ],
       properties: {
         schemaVersion: { type: 'integer', example: 1 },
@@ -84,6 +87,9 @@ export class AccountDataController {
         claimDisputes: { type: 'array', items: { type: 'object' } },
         auditLogs: { type: 'array', items: { type: 'object' } },
         events: { type: 'array', items: { type: 'object' } },
+        notifications: { type: 'array', items: { type: 'object' } },
+        devices: { type: 'array', items: { type: 'object' } },
+        notificationSettings: { type: 'object' },
       },
     },
   })

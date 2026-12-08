@@ -57,36 +57,39 @@ enum ProductCategory {
 }
 
 model User {
+  devices                DeviceToken[]
+  notifications          Notification[]
+  notificationSettings   NotificationSettings?
   events                 Event[]
   brandMemberships       BrandMember[]
-  sentBrandInvites       BrandInvite[]    @relation("InviteSender")
-  acceptedBrandInvites   BrandInvite[]    @relation("InviteAcceptor")
+  sentBrandInvites       BrandInvite[]         @relation("InviteSender")
+  acceptedBrandInvites   BrandInvite[]         @relation("InviteAcceptor")
   auditLogs              AuditLog[]
-  claimDisputes          ClaimDispute[]   @relation("DisputeOwner")
-  resolvedDisputes       ClaimDispute[]   @relation("DisputeResolver")
-  id                     String           @id @default(uuid())
-  email                  String?          @unique
+  claimDisputes          ClaimDispute[]        @relation("DisputeOwner")
+  resolvedDisputes       ClaimDispute[]        @relation("DisputeResolver")
+  id                     String                @id @default(uuid())
+  email                  String?               @unique
   name                   String
-  phone                  String?          @unique
+  phone                  String?               @unique
   password               String?
-  phoneVerified          Boolean          @default(false)
+  phoneVerified          Boolean               @default(false)
   otpChallenges          OtpChallenge[]
-  role                   Role             @default(USER)
-  status                 Status           @default(ACTIVE)
+  role                   Role                  @default(USER)
+  status                 Status                @default(ACTIVE)
   profileBio             String?
   profileAvatarUrl       String?
-  emailVerified          Boolean          @default(false)
-  emailVerificationToken String?          @unique
-  passwordResetToken     String?          @unique
+  emailVerified          Boolean               @default(false)
+  emailVerificationToken String?               @unique
+  passwordResetToken     String?               @unique
   passwordResetExpiry    DateTime?
   digitalCards           DigitalCard[]
-  createdAt              DateTime         @default(now())
-  updatedAt              DateTime         @updatedAt
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
   deletedAt              DateTime?
   orders                 Order[]
   refreshTokens          RefreshToken[]
-  ownershipClaims        OwnershipClaim[] @relation("ClaimOwner")
-  reviewedClaims         OwnershipClaim[] @relation("ClaimReviewer")
+  ownershipClaims        OwnershipClaim[]      @relation("ClaimOwner")
+  reviewedClaims         OwnershipClaim[]      @relation("ClaimReviewer")
 }
 
 model RefreshToken {
@@ -423,6 +426,46 @@ model EventDaily {
   count   Int
 
   @@id([day, brandId, type, channel])
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model NotificationSettings {
+  userId      String  @id
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  push        Boolean @default(true)
+  email       Boolean @default(true)
+  brandClaims Boolean @default(true)
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        String
+  title       String
+  body        String
+  dedupeKey   String    @unique
+  readAt      DateTime?
+  pushSentAt  DateTime?
+  emailSentAt DateTime?
+  deliveredAt DateTime?
+  attempts    Int       @default(0)
+  availableAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([deliveredAt, availableAt])
 }
 
 /// Durable cleanup outbox. No personal identifiers; userId refers to a tombstone.
