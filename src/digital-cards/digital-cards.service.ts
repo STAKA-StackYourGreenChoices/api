@@ -8,12 +8,7 @@ import { isAdmin, RequestUser } from '../auth/request-user';
 import { ClaimFacts, summarizeOwnership } from '../ownership/ownership-summary';
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeGtin } from '../products/gtin';
-import {
-  presentProduct,
-  presentVariant,
-  productInclude,
-  variantInclude,
-} from '../products/product.presenter';
+import { presentProduct, productInclude } from '../products/product.presenter';
 import { DigitalCardDto } from './dto/digital-card.dto';
 
 const claimFactsSelect = {
@@ -27,7 +22,6 @@ const claimFactsSelect = {
 
 const cardInclude = {
   product: { include: productInclude },
-  variant: { include: variantInclude },
   user: { select: { id: true, name: true } },
   shareLink: { select: { slug: true, createdAt: true, revokedAt: true } },
 } satisfies Prisma.DigitalCardInclude;
@@ -52,7 +46,10 @@ export class DigitalCardsService {
     const normalized = normalizeGtin(rawGtin);
     if (!normalized.ok) throw new BadRequestException(normalized.reason);
 
-    const product = await this.findScanned(normalized.gtin);
+    const product = await this.prisma.product.findUnique({
+      where: { gtin: normalized.gtin },
+      select: { id: true },
+    });
     if (!product) {
       throw new NotFoundException(
         `No product found for GTIN ${normalized.gtin}`,
@@ -61,21 +58,12 @@ export class DigitalCardsService {
 
     const existing = await this.findExisting(userId, product.id);
     if (existing) {
-      // One card per style: a second size of it returns the same card.
-      if (!existing.variantId && product.variantId) {
-        const updated = await this.prisma.digitalCard.update({
-          where: { id: existing.id },
-          data: { variantId: product.variantId },
-          include: cardInclude,
-        });
-        return { card: await this.presentOne(updated), created: false };
-      }
       return { card: await this.presentOne(existing), created: false };
     }
 
     try {
       const card = await this.prisma.digitalCard.create({
-        data: { productId: product.id, variantId: product.variantId, userId },
+        data: { productId: product.id, userId },
         include: cardInclude,
       });
       return { card: this.present(card, []), created: true };
@@ -129,28 +117,6 @@ export class DigitalCardsService {
     return this.presentOne(card);
   }
 
-  /** The product a scanned GTIN belongs to, and the exact variant scanned. */
-  private async findScanned(
-    gtin: string,
-  ): Promise<{ id: string; variantId: string | null } | null> {
-    const variant = await this.prisma.productVariant.findUnique({
-      where: { gtin },
-      select: { id: true, productId: true },
-    });
-    if (variant) return { id: variant.productId, variantId: variant.id };
-
-    const product = await this.prisma.product.findUnique({
-      where: { gtin },
-      select: {
-        id: true,
-        variants: { where: { isPrimary: true }, select: { id: true } },
-      },
-    });
-    return product
-      ? { id: product.id, variantId: product.variants[0]?.id ?? null }
-      : null;
-  }
-
   private findExisting(userId: string, productId: string) {
     return this.prisma.digitalCard.findUnique({
       where: { userId_productId: { userId, productId } },
@@ -175,7 +141,6 @@ export class DigitalCardsService {
       createdAt: card.createdAt,
       user: { id: card.user.id, name: card.user.name },
       product: presentProduct(card.product),
-      variant: card.variant ? presentVariant(card.variant) : undefined,
       ownership: summarizeOwnership(claims, card.ownershipVerifiedAt),
       share:
         card.shareLink && !card.shareLink.revokedAt

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OwnershipDto } from '../../ownership/dto/ownership.dto';
-import { ProductDto, ProductVariantDto } from '../../products/dto/product.dto';
+import { ProductDto } from '../../products/dto/product.dto';
 import { ShareLinkDto } from '../../sharing/sharing.dto';
 
 /** Only what is safe to show on a card; never email or contact details. */
@@ -14,11 +14,6 @@ export class DigitalCardDto {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: () => CardUserDto }) user!: CardUserDto;
   @ApiProperty({ type: () => ProductDto }) product!: ProductDto;
-  @ApiPropertyOptional({
-    type: () => ProductVariantDto,
-    description: 'The size/colour that was scanned',
-  })
-  variant?: ProductVariantDto;
   @ApiProperty({ type: () => OwnershipDto }) ownership!: OwnershipDto;
   @ApiPropertyOptional({
     type: () => ShareLinkDto,

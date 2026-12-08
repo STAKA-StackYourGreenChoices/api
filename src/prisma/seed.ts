@@ -222,17 +222,6 @@ async function main() {
         sustainabilityInfo: { create: sustainability },
       },
     });
-    // Each demo product is one style with a single (primary) variant.
-    await prisma.productVariant.upsert({
-      where: { gtin: fields.gtin },
-      update: { sku: fields.sku, isPrimary: true },
-      create: {
-        productId: product.id,
-        gtin: fields.gtin,
-        sku: fields.sku,
-        isPrimary: true,
-      },
-    });
   }
 
   // A paid order for the demo user. Phase 4 matches ownership claims against

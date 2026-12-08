@@ -93,9 +93,6 @@ describe('SharingService (unit)', () => {
         logoUrl: null,
         createdAt: new Date(),
       },
-      category: null,
-      styleCode: null,
-      variants: [],
       sustainabilityInfo: null,
     };
     const link = (overrides: Record<string, unknown> = {}) => ({

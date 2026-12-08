@@ -32,11 +32,7 @@ import {
 } from '@nestjs/swagger';
 import { Role } from '../../generated/prisma';
 import { Roles } from '../auth/decorators/roles.decorator';
-import {
-  ProductDto,
-  ProductLookupDto,
-  ProductPageDto,
-} from './dto/product.dto';
+import { ProductDto, ProductPageDto } from './dto/product.dto';
 import {
   CreateProductDto,
   ProductQueryDto,
@@ -66,11 +62,7 @@ export class ProductsController {
   }
 
   @Get('gtin/:gtin')
-  @ApiOkResponse({
-    type: ProductLookupDto,
-    description:
-      'Any variant GTIN finds the product; matchedVariant is the scanned size/colour',
-  })
+  @ApiOkResponse({ type: ProductDto })
   @ApiBadRequestResponse({ description: 'Not a valid GTIN' })
   @ApiNotFoundResponse({ description: 'No product found for this GTIN' })
   findByGtin(@Param('gtin') gtin: string) {
@@ -78,10 +70,7 @@ export class ProductsController {
   }
 
   @Get('sku/:sku')
-  @ApiOkResponse({
-    type: ProductLookupDto,
-    description: "Matches any variant SKU or another shop's code for it",
-  })
+  @ApiOkResponse({ type: ProductDto })
   @ApiNotFoundResponse({ description: 'No product found for this SKU' })
   findBySku(@Param('sku') sku: string) {
     return this.products.findBySku(sku);
@@ -148,13 +137,8 @@ export class ProductsController {
   @Post()
   @Roles(Role.ADMIN)
   @ApiCreatedResponse({ type: ProductDto })
-  @ApiBadRequestResponse({
-    description: 'Invalid GTIN, unknown brand, or a code repeated in the list',
-  })
-  @ApiConflictResponse({
-    description:
-      'A GTIN, SKU or shop code belongs to another product. The body names it in `code` and the row in `field`.',
-  })
+  @ApiBadRequestResponse({ description: 'Invalid GTIN or unknown brand' })
+  @ApiConflictResponse({ description: 'GTIN or SKU already in use' })
   create(@Body() dto: CreateProductDto) {
     return this.products.create(dto);
   }
@@ -163,10 +147,7 @@ export class ProductsController {
   @Roles(Role.ADMIN)
   @ApiOkResponse({ type: ProductDto })
   @ApiNotFoundResponse()
-  @ApiConflictResponse({
-    description:
-      'A code belongs to another product (named in `code`/`field`), or a removed variant has been scanned',
-  })
+  @ApiConflictResponse({ description: 'GTIN or SKU already in use' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateProductDto,

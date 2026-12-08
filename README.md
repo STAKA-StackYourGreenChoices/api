@@ -9,8 +9,7 @@ cp .env.example .env
 pnpm install
 pnpm prisma generate
 pnpm migrate:deploy
-pnpm seed          # optional: demo users and a few products
-pnpm seed:catalog  # optional: 20 brands, 1,000 products with variants (never in production)
+pnpm seed          # optional
 pnpm start:dev     # http://localhost:7070
 ```
 

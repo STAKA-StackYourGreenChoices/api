@@ -33,7 +33,6 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "seed": "prisma db seed",
-    "seed:catalog": "ts-node -P tsconfig.scripts.json prisma/seed-catalog.ts",
     "openapi:generate": "ts-node -P tsconfig.scripts.json src/openapi.ts"
   },
   "dependencies": {

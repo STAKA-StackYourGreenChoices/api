@@ -2,26 +2,20 @@ import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   IMPORT_TEMPLATE,
-  parseCategory,
   ProductImportService,
 } from './product-import.service';
 
 const HEADER =
-  'gtin,sku,name,brandName,style_code,size,colour,category,description,imageUrl,carbonScoreGrams,recyclabilityPercent,verified,certifierName';
-const V1_HEADER =
   'gtin,sku,name,brandName,description,imageUrl,carbonScoreGrams,recyclabilityPercent,verified,certifierName';
 const csv = (...rows: string[]) => Buffer.from([HEADER, ...rows].join('\n'));
 
 describe('ProductImportService (unit)', () => {
   const tx = {
     brand: { create: jest.fn() },
-    product: { create: jest.fn(), update: jest.fn() },
-    productVariant: { upsert: jest.fn(), findFirst: jest.fn() },
+    product: { upsert: jest.fn() },
   };
   const prisma = {
     product: { findMany: jest.fn() },
-    productVariant: { findMany: jest.fn() },
-    skuAlias: { findMany: jest.fn() },
     brand: { findMany: jest.fn() },
     $transaction: jest.fn((callback: (client: typeof tx) => unknown) =>
       callback(tx),
@@ -32,178 +26,144 @@ describe('ProductImportService (unit)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.product.findMany.mockResolvedValue([]);
-    prisma.productVariant.findMany.mockResolvedValue([]);
-    prisma.skuAlias.findMany.mockResolvedValue([]);
     prisma.brand.findMany.mockResolvedValue([]);
     tx.brand.create.mockImplementation(({ data }: { data: { name: string } }) =>
       Promise.resolve({ id: `brand-${data.name}` }),
     );
-    tx.product.create.mockResolvedValue({ id: 'new-product' });
     service = new ProductImportService(prisma as unknown as PrismaService);
   });
 
-  it('groups rows with the same style code into one product with variants', async () => {
+  it('creates new products and brands, storing 14-digit GTINs', async () => {
     const report = await service.import(
-      csv(
-        '0614141000418,TEE-S,Tee,GreenCo,TEE-01,S,Green,tops,,,2100,80,yes,GOTS',
-        '4006381333931,TEE-M,Tee,GreenCo,TEE-01,M,Green,TOPS,,,,,,',
-        '0012345678905,BAG-1,Tote,GreenCo,,,,BAGS,,,,,,',
-      ),
+      csv('0614141000418,SKU-1,Tee,GreenCo,,,2100,80,yes,GOTS'),
       false,
     );
 
     expect(report).toMatchObject({
-      created: 2,
+      dryRun: false,
+      totalRows: 1,
+      created: 1,
       updated: 0,
-      variantsCreated: 3,
       failed: 0,
       brandsCreated: ['GreenCo'],
     });
-    expect(report.products[0]).toMatchObject({
-      action: 'CREATE',
-      styleCode: 'TEE-01',
-      category: 'TOPS',
-      rows: [2, 3],
-      variants: 2,
-    });
-    expect(tx.product.create).toHaveBeenCalledTimes(2);
-    expect(tx.product.create).toHaveBeenCalledWith(
+    expect(tx.product.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          gtin: '00614141000418',
-          styleCode: 'TEE-01',
+        where: { gtin: '00614141000418' },
+        create: expect.objectContaining({
+          sku: 'SKU-1',
           brandId: 'brand-GreenCo',
           sustainabilityInfo: {
-            create: expect.objectContaining({ certifierName: 'GOTS' }),
+            create: expect.objectContaining({
+              verified: true,
+              certifierName: 'GOTS',
+              verifiedAt: expect.any(Date),
+            }),
           },
         }),
       }),
     );
-    expect(tx.productVariant.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
-          sku: 'TEE-S',
-          size: 'S',
-          isPrimary: true,
-        }),
-      }),
-    );
-    expect(tx.productVariant.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({ sku: 'TEE-M', isPrimary: false }),
-      }),
-    );
   });
 
-  it('still accepts the v1 header without the new columns', async () => {
+  it('counts a known GTIN as an update and reuses the existing brand', async () => {
+    prisma.product.findMany
+      .mockResolvedValueOnce([{ id: 'p1', gtin: '00614141000418' }])
+      .mockResolvedValueOnce([{ gtin: '00614141000418', sku: 'SKU-1' }]);
+    prisma.brand.findMany.mockResolvedValue([{ id: 'b1', name: 'GreenCo' }]);
+
     const report = await service.import(
-      Buffer.from(`${V1_HEADER}\n0614141000418,SKU-1,Tee,GreenCo,,,,,,`),
-      true,
+      csv('0614141000418,SKU-1,Tee v2,GreenCo,,,,,,'),
+      false,
     );
-    expect(report).toMatchObject({ created: 1, failed: 0 });
+
+    expect(report).toMatchObject({ created: 0, updated: 1, brandsCreated: [] });
+    expect(tx.brand.create).not.toHaveBeenCalled();
+    expect(tx.product.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ name: 'Tee v2', brandId: 'b1' }),
+      }),
+    );
   });
 
-  it('reports an unknown category and a brand mismatch inside a style', async () => {
+  it('saves valid rows and reports each bad row with its line number', async () => {
     const report = await service.import(
       csv(
-        '0614141000418,TEE-S,Tee,GreenCo,TEE-01,S,,shirts,,,,,,',
-        '4006381333931,TEE-M,Tee,GreenCo,TEE-01,M,,,,,,,,',
-        '0012345678905,TEE-L,Tee,OtherCo,TEE-01,L,,,,,,,,',
+        '0614141000418,SKU-1,Tee,GreenCo,,,,,,',
+        '0614141000419,SKU-2,Bad check digit,GreenCo,,,,,,',
+        '4006381333931,,,GreenCo,,ftp://x,,,,',
+        '4006381333931,SKU-4,Repeat ok,GreenCo,,,10,101,maybe,',
       ),
-      true,
+      false,
     );
 
-    expect(report.failed).toBe(2);
-    expect(report.errors[0]).toMatchObject({
-      row: 2,
-      messages: [expect.stringContaining('category must be one of')],
-    });
-    expect(report.errors[1]).toMatchObject({
-      row: 4,
-      messages: [expect.stringContaining('differs from line 3')],
-    });
+    expect(report.created).toBe(1);
+    expect(report.failed).toBe(3);
+    expect(report.errors.map((error) => error.row)).toEqual([3, 4, 5]);
+    expect(report.errors[0].messages[0]).toMatch(/check digit/);
+    expect(report.errors[1].messages).toEqual(
+      expect.arrayContaining([
+        'sku is required',
+        'name is required',
+        'imageUrl must start with http:// or https://',
+      ]),
+    );
+    expect(report.errors[2].messages).toEqual(
+      expect.arrayContaining([
+        'recyclabilityPercent must be a whole number from 0 to 100',
+        'verified must be true or false',
+      ]),
+    );
+    expect(tx.product.upsert).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a GTIN or SKU repeated within the same file', async () => {
     const report = await service.import(
       csv(
-        '0614141000418,SKU-1,A,GreenCo,,,,,,,,,,',
-        '0614141000418,SKU-2,B,GreenCo,,,,,,,,,,',
-        '4006381333931,sku-1,C,GreenCo,,,,,,,,,,',
+        '0614141000418,SKU-1,Tee,GreenCo,,,,,,',
+        '614141000418,SKU-2,Same GTIN as UPC-A,GreenCo,,,,,,',
+        '4006381333931,SKU-1,Same SKU,GreenCo,,,,,,',
       ),
       true,
     );
-    expect(report.errors.map((e) => e.messages[0])).toEqual([
-      'GTIN repeats line 2 of this file',
-      'SKU repeats line 2 of this file',
+
+    expect(report.errors).toEqual([
+      expect.objectContaining({
+        row: 3,
+        messages: ['GTIN repeats line 2 of this file'],
+      }),
+      expect.objectContaining({
+        row: 4,
+        messages: ['SKU repeats line 2 of this file'],
+      }),
     ]);
   });
 
-  it('rejects a SKU that already belongs to a different variant', async () => {
-    prisma.productVariant.findMany.mockResolvedValue([
-      {
-        gtin: '04006381333931',
-        sku: 'SKU-1',
-        isPrimary: true,
-        product: { id: 'p1', brandId: 'b1', styleCode: null, name: 'Old' },
-      },
-    ]);
+  it('rejects a SKU that already belongs to a different product', async () => {
+    prisma.product.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ gtin: '04006381333931', sku: 'SKU-1' }]);
+
     const report = await service.import(
-      csv('0614141000418,SKU-1,Tee,GreenCo,,,,,,,,,,'),
-      true,
+      csv('0614141000418,SKU-1,Tee,GreenCo,,,,,,'),
+      false,
     );
-    expect(report.errors[0].messages[0]).toContain(
-      'already belongs to the variant with GTIN 04006381333931',
-    );
-  });
 
-  describe('brand scope', () => {
-    const scope = { brandId: 'b1', brandName: 'GreenCo' };
-
-    it('rejects rows for another brand and never creates brands', async () => {
-      const report = await service.import(
-        csv(
-          '0614141000418,SKU-1,Tee,GreenCo,,,,,,,,,,',
-          '4006381333931,SKU-2,Tee,OtherCo,,,,,,,,,,',
-        ),
-        true,
-        scope,
-      );
-      expect(report.brandsCreated).toEqual([]);
-      expect(report.errors).toEqual([
-        expect.objectContaining({
-          row: 3,
-          messages: ['brandName must be "GreenCo"'],
-        }),
-      ]);
-      expect(prisma.brand.findMany).not.toHaveBeenCalled();
-    });
-
-    it("refuses to update another brand's product", async () => {
-      prisma.productVariant.findMany.mockResolvedValue([
-        {
-          gtin: '00614141000418',
-          sku: 'SKU-1',
-          isPrimary: true,
-          product: { id: 'p1', brandId: 'b2', styleCode: null, name: 'X' },
-        },
-      ]);
-      const report = await service.import(
-        csv('0614141000418,SKU-1,Tee,GreenCo,,,,,,,,,,'),
-        true,
-        scope,
-      );
-      expect(report.errors[0].messages[0]).toContain('another brand');
-      expect(report.products).toEqual([]);
-    });
+    expect(report.failed).toBe(1);
+    expect(report.errors[0].messages[0]).toMatch(/already belongs/);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('writes nothing on a dry run but reports what would happen', async () => {
     const report = await service.import(
-      csv('0614141000418,SKU-1,Tee,GreenCo,,,,,,,,,,'),
+      csv('0614141000418,SKU-1,Tee,GreenCo,,,,,,'),
       true,
     );
-    expect(report).toMatchObject({ dryRun: true, created: 1 });
+
+    expect(report).toMatchObject({
+      dryRun: true,
+      created: 1,
+      brandsCreated: ['GreenCo'],
+    });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -218,7 +178,7 @@ describe('ProductImportService (unit)', () => {
       service.import(Buffer.from(HEADER), false),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
-      service.import(Buffer.from('gtin,sku\n"unclosed'), false),
+      service.import(Buffer.from('gtin,sku\n"unterminated,x'), false),
     ).rejects.toThrow(/Could not read the CSV/);
   });
 
@@ -227,22 +187,7 @@ describe('ProductImportService (unit)', () => {
       Buffer.from('﻿' + IMPORT_TEMPLATE),
       true,
     );
-    expect(report).toMatchObject({
-      created: 1,
-      variantsCreated: 2,
-      failed: 0,
-    });
-  });
-});
 
-describe('parseCategory', () => {
-  it.each([
-    ['TOPS', 'TOPS'],
-    ['tops', 'TOPS'],
-    ['Active wear', 'ACTIVEWEAR'],
-    ['', null],
-    ['shirts', false],
-  ])('%s → %s', (input, expected) => {
-    expect(parseCategory(input)).toBe(expected);
+    expect(report).toMatchObject({ totalRows: 1, created: 1, failed: 0 });
   });
 });

@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ProductCategory } from '../../../generated/prisma';
 
 export class BrandDto {
   @ApiProperty() id!: string;
@@ -27,50 +26,17 @@ export class SustainabilityInfoDto {
   certifierName?: string;
 }
 
-export class SkuAliasDto {
-  @ApiProperty() id!: string;
-  @ApiProperty({ example: 'MYN-889911', description: "Another shop's code" })
-  code!: string;
-  @ApiPropertyOptional({ example: 'Myntra' }) source?: string;
-}
-
-/** One size/colour of a product, with its own barcode and SKU. */
-export class ProductVariantDto {
-  @ApiProperty() id!: string;
-  @ApiProperty({ description: 'Always the 14-digit GTIN form' })
-  gtin!: string;
-  @ApiProperty() sku!: string;
-  @ApiPropertyOptional({ example: 'M' }) size?: string;
-  @ApiPropertyOptional({ example: 'Forest green' }) colour?: string;
-  @ApiProperty({
-    description:
-      'The variant whose GTIN and SKU the product shows at the top level',
-  })
-  isPrimary!: boolean;
-  @ApiProperty({ type: () => [SkuAliasDto] }) aliases!: SkuAliasDto[];
-}
-
 export class ProductDto {
   @ApiProperty() id!: string;
 
-  @ApiProperty({
-    description: "Always the 14-digit GTIN form; the primary variant's GTIN",
-  })
+  @ApiProperty({ description: 'Always the 14-digit GTIN form' })
   gtin!: string;
 
-  @ApiProperty({ description: "The primary variant's SKU" }) sku!: string;
+  @ApiProperty() sku!: string;
   @ApiProperty() name!: string;
   @ApiPropertyOptional() description?: string;
   @ApiPropertyOptional() imageUrl?: string;
-  @ApiPropertyOptional({ enum: ProductCategory, enumName: 'ProductCategory' })
-  category?: ProductCategory;
-  @ApiPropertyOptional({ example: 'TT-TEE-01' }) styleCode?: string;
   @ApiProperty({ type: () => BrandDto }) brand!: BrandDto;
-  @ApiProperty({
-    type: () => [ProductVariantDto],
-    description: 'All sizes/colours, primary first',
-  })
-  variants!: ProductVariantDto[];
 
   @ApiPropertyOptional({ type: () => SustainabilityInfoDto })
   sustainabilityInfo?: SustainabilityInfoDto;
@@ -84,14 +50,4 @@ export class ProductPageDto {
   @ApiProperty() total!: number;
   @ApiProperty() page!: number;
   @ApiProperty() limit!: number;
-}
-
-/** A barcode or SKU lookup: the product plus the variant the code belongs to. */
-export class ProductLookupDto extends ProductDto {
-  @ApiPropertyOptional({
-    type: () => ProductVariantDto,
-    description:
-      'The size/colour whose GTIN or SKU was looked up. Absent only for products created before variants existed.',
-  })
-  matchedVariant?: ProductVariantDto;
 }

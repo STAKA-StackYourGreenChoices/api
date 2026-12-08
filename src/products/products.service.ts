@@ -6,11 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  ProductDto,
-  ProductLookupDto,
-  ProductPageDto,
-} from './dto/product.dto';
+import { ProductDto, ProductPageDto } from './dto/product.dto';
 import {
   CreateProductDto,
   ProductQueryDto,
@@ -18,17 +14,7 @@ import {
   UpdateProductDto,
 } from './dto/product-input.dto';
 import { normalizeGtin } from './gtin';
-import {
-  presentProduct,
-  presentVariant,
-  productInclude,
-} from './product.presenter';
-import {
-  assertCodesFree,
-  draftVariants,
-  VariantDraft,
-  VariantInputLike,
-} from './variants';
+import { presentProduct, productInclude } from './product.presenter';
 
 /**
  * Normalises sustainability input so the stored record is always consistent:
@@ -44,47 +30,22 @@ export function sustainabilityData(input: SustainabilityInput) {
   };
 }
 
-const variantCreate = (draft: VariantDraft, isPrimary: boolean) => ({
-  gtin: draft.gtin,
-  sku: draft.sku,
-  size: draft.size,
-  colour: draft.colour,
-  isPrimary,
-  aliases: { create: draft.aliases.map((code) => ({ code })) },
-});
-
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(
-    query: ProductQueryDto,
-    scope: Prisma.ProductWhereInput = {},
-  ): Promise<ProductPageDto> {
+  async findAll(query: ProductQueryDto): Promise<ProductPageDto> {
     const search = query.search?.trim();
     const gtinSearch = search ? normalizeGtin(search) : undefined;
     const where: Prisma.ProductWhereInput = {
-      ...scope,
       ...(query.brandId ? { brandId: query.brandId } : {}),
-      ...(query.category ? { category: query.category } : {}),
       ...(search
         ? {
             OR: [
               { name: { contains: search, mode: 'insensitive' } },
-              { styleCode: { contains: search, mode: 'insensitive' } },
-              {
-                variants: {
-                  some: {
-                    OR: [
-                      { sku: { contains: search, mode: 'insensitive' } },
-                      { gtin: { contains: search } },
-                      ...(gtinSearch?.ok ? [{ gtin: gtinSearch.gtin }] : []),
-                    ],
-                  },
-                },
-              },
               { sku: { contains: search, mode: 'insensitive' } },
               { gtin: { contains: search } },
+              ...(gtinSearch?.ok ? [{ gtin: gtinSearch.gtin }] : []),
               { brand: { name: { contains: search, mode: 'insensitive' } } },
             ],
           }
@@ -110,31 +71,17 @@ export class ProductsService {
     };
   }
 
-  async findById(
-    id: string,
-    scope: Prisma.ProductWhereInput = {},
-  ): Promise<ProductDto> {
-    const product = await this.prisma.product.findFirst({
-      where: { ...scope, id },
+  async findById(id: string): Promise<ProductDto> {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
       include: productInclude,
     });
     if (!product) throw new NotFoundException(`Product ${id} not found`);
     return presentProduct(product);
   }
 
-  /**
-   * Barcode lookup. Any variant's GTIN finds its product; `matchedVariant`
-   * says which size/colour was scanned.
-   */
-  async findByGtin(rawGtin: string): Promise<ProductLookupDto> {
+  async findByGtin(rawGtin: string): Promise<ProductDto> {
     const gtin = this.requireGtin(rawGtin);
-    const variant = await this.prisma.productVariant.findUnique({
-      where: { gtin },
-      select: { id: true, product: { include: productInclude } },
-    });
-    if (variant) return this.lookup(variant.product, variant.id);
-
-    // Products written before variants existed (or straight to the table).
     const product = await this.prisma.product.findUnique({
       where: { gtin },
       include: productInclude,
@@ -142,23 +89,10 @@ export class ProductsService {
     if (!product) {
       throw new NotFoundException(`Product with gtin ${gtin} not found`);
     }
-    return this.lookup(product, product.variants[0]?.id);
+    return presentProduct(product);
   }
 
-  /** Any variant's SKU, or another shop's code for it, finds the product. */
-  async findBySku(rawSku: string): Promise<ProductLookupDto> {
-    const sku = rawSku.trim();
-    const variant = await this.prisma.productVariant.findFirst({
-      where: {
-        OR: [
-          { sku: { equals: sku, mode: 'insensitive' } },
-          { aliases: { some: { code: { equals: sku, mode: 'insensitive' } } } },
-        ],
-      },
-      select: { id: true, product: { include: productInclude } },
-    });
-    if (variant) return this.lookup(variant.product, variant.id);
-
+  async findBySku(sku: string): Promise<ProductDto> {
     const product = await this.prisma.product.findUnique({
       where: { sku },
       include: productInclude,
@@ -166,48 +100,31 @@ export class ProductsService {
     if (!product) {
       throw new NotFoundException(`Product with sku ${sku} not found`);
     }
-    return this.lookup(product, product.variants[0]?.id);
+    return presentProduct(product);
   }
 
-  async create(
-    dto: CreateProductDto,
-    options: { brandId?: string } = {},
-  ): Promise<ProductDto> {
-    const brandId = options.brandId ?? dto.brandId;
-    if (!brandId) throw new BadRequestException('brandId is required');
-    if (!options.brandId) await this.requireBrand(brandId);
-    const drafts = draftVariants(this.variantInputs(dto));
+  async create(dto: CreateProductDto): Promise<ProductDto> {
+    const gtin = this.requireGtin(dto.gtin);
+    await this.requireBrand(dto.brandId);
 
     try {
-      const product = await this.prisma.$transaction(async (tx) => {
-        await assertCodesFree(tx, drafts);
-        const [primary, ...rest] = drafts;
-        return tx.product.create({
-          data: {
-            gtin: primary.gtin,
-            sku: primary.sku,
-            name: dto.name.trim(),
-            description: dto.description,
-            imageUrl: dto.imageUrl,
-            category: dto.category,
-            styleCode: dto.styleCode?.trim() || null,
-            brandId,
-            variants: {
-              create: [
-                variantCreate(primary, true),
-                ...rest.map((draft) => variantCreate(draft, false)),
-              ],
-            },
-            ...(dto.sustainabilityInfo
-              ? {
-                  sustainabilityInfo: {
-                    create: sustainabilityData(dto.sustainabilityInfo),
-                  },
-                }
-              : {}),
-          },
-          include: productInclude,
-        });
+      const product = await this.prisma.product.create({
+        data: {
+          gtin,
+          sku: dto.sku.trim(),
+          name: dto.name.trim(),
+          description: dto.description,
+          imageUrl: dto.imageUrl,
+          brandId: dto.brandId,
+          ...(dto.sustainabilityInfo
+            ? {
+                sustainabilityInfo: {
+                  create: sustainabilityData(dto.sustainabilityInfo),
+                },
+              }
+            : {}),
+        },
+        include: productInclude,
       });
       return presentProduct(product);
     } catch (error) {
@@ -215,55 +132,31 @@ export class ProductsService {
     }
   }
 
-  async update(
-    id: string,
-    dto: UpdateProductDto,
-    scope: Prisma.ProductWhereInput = {},
-  ): Promise<ProductDto> {
-    const current = await this.prisma.product.findFirst({
-      where: { ...scope, id },
-      include: productInclude,
-    });
-    if (!current) throw new NotFoundException(`Product ${id} not found`);
-    if (dto.brandId && !scope.brandId) await this.requireBrand(dto.brandId);
-    if (dto.brandId && scope.brandId && dto.brandId !== scope.brandId) {
-      throw new BadRequestException("A product can't move to another brand");
-    }
+  async update(id: string, dto: UpdateProductDto): Promise<ProductDto> {
+    await this.findById(id);
+    const gtin =
+      dto.gtin !== undefined ? this.requireGtin(dto.gtin) : undefined;
+    if (dto.brandId) await this.requireBrand(dto.brandId);
 
-    const drafts = this.updatedVariants(dto, current);
     const info = dto.sustainabilityInfo
       ? sustainabilityData(dto.sustainabilityInfo)
       : undefined;
 
     try {
-      const product = await this.prisma.$transaction(async (tx) => {
-        if (drafts) {
-          await assertCodesFree(tx, drafts, id);
-          await this.replaceVariants(tx, id, current.variants, drafts);
-        }
-        return tx.product.update({
-          where: { id },
-          data: {
-            ...(drafts ? { gtin: drafts[0].gtin, sku: drafts[0].sku } : {}),
-            name: dto.name?.trim(),
-            description: dto.description,
-            imageUrl: dto.imageUrl,
-            category: dto.category,
-            styleCode:
-              dto.styleCode !== undefined
-                ? dto.styleCode.trim() || null
-                : undefined,
-            brandId: dto.brandId,
-            ...(info
-              ? {
-                  sustainabilityInfo: {
-                    upsert: { create: info, update: info },
-                  },
-                }
-              : {}),
-          },
-          include: productInclude,
-        });
+      const product = await this.prisma.product.update({
+        where: { id },
+        data: {
+          gtin,
+          sku: dto.sku?.trim(),
+          name: dto.name?.trim(),
+          description: dto.description,
+          imageUrl: dto.imageUrl,
+          brandId: dto.brandId,
+          ...(info
+            ? { sustainabilityInfo: { upsert: { create: info, update: info } } }
+            : {}),
+        },
+        include: productInclude,
       });
       return presentProduct(product);
     } catch (error) {
@@ -272,11 +165,8 @@ export class ProductsService {
   }
 
   /** Products that users already hold cards for can't be deleted. */
-  async remove(
-    id: string,
-    scope: Prisma.ProductWhereInput = {},
-  ): Promise<void> {
-    await this.findById(id, scope);
+  async remove(id: string): Promise<void> {
+    await this.findById(id);
     const cards = await this.prisma.digitalCard.count({
       where: { productId: id },
     });
@@ -286,130 +176,6 @@ export class ProductsService {
       );
     }
     await this.prisma.product.delete({ where: { id } });
-  }
-
-  private lookup(
-    product: Prisma.ProductGetPayload<{ include: typeof productInclude }>,
-    variantId?: string,
-  ): ProductLookupDto {
-    const matched = product.variants.find((v) => v.id === variantId);
-    return {
-      ...presentProduct(product),
-      matchedVariant: matched ? presentVariant(matched) : undefined,
-    };
-  }
-
-  /** `variants`, or the one-variant shortcut of top-level gtin + sku. */
-  private variantInputs(dto: CreateProductDto): VariantInputLike[] {
-    if (dto.variants?.length) {
-      if (dto.gtin || dto.sku) {
-        throw new BadRequestException(
-          'Send either gtin and sku, or variants, not both',
-        );
-      }
-      return dto.variants;
-    }
-    if (!dto.gtin || !dto.sku) {
-      throw new BadRequestException(
-        'Send gtin and sku, or a variants list with at least one variant',
-      );
-    }
-    return [{ gtin: dto.gtin, sku: dto.sku }];
-  }
-
-  /** The variant list an update leads to, or undefined when it keeps them. */
-  private updatedVariants(
-    dto: UpdateProductDto,
-    current: Prisma.ProductGetPayload<{ include: typeof productInclude }>,
-  ): VariantDraft[] | undefined {
-    if (dto.variants?.length) {
-      if (dto.gtin || dto.sku) {
-        throw new BadRequestException(
-          'Send either gtin and sku, or variants, not both',
-        );
-      }
-      const known = new Set(current.variants.map((v) => v.id));
-      dto.variants.forEach((variant, index) => {
-        if (variant.id && !known.has(variant.id)) {
-          throw new BadRequestException(
-            `variants.${index}.id is not a variant of this product`,
-          );
-        }
-      });
-      return draftVariants(dto.variants);
-    }
-    if (dto.gtin === undefined && dto.sku === undefined) return undefined;
-
-    // v1 shortcut: changing gtin/sku edits the primary variant only.
-    const inputs: VariantInputLike[] = current.variants.map((v, index) => ({
-      id: v.id,
-      gtin: index === 0 ? (dto.gtin ?? v.gtin) : v.gtin,
-      sku: index === 0 ? (dto.sku ?? v.sku) : v.sku,
-      size: v.size,
-      colour: v.colour,
-      aliases: v.aliases.map((a) => a.code),
-    }));
-    if (inputs.length === 0) {
-      inputs.push({
-        gtin: dto.gtin ?? current.gtin,
-        sku: dto.sku ?? current.sku,
-      });
-    }
-    return draftVariants(inputs);
-  }
-
-  /**
-   * Makes the stored variants match the drafts: kept ones are updated, new
-   * ones created, missing ones deleted. A variant that shoppers have scanned
-   * can't be deleted. The first draft becomes the primary variant.
-   */
-  private async replaceVariants(
-    tx: Prisma.TransactionClient,
-    productId: string,
-    existing: { id: string }[],
-    drafts: VariantDraft[],
-  ) {
-    const kept = new Set(drafts.flatMap((d) => (d.id ? [d.id] : [])));
-    const removed = existing.filter((v) => !kept.has(v.id)).map((v) => v.id);
-
-    if (removed.length) {
-      const scanned = await tx.digitalCard.count({
-        where: { variantId: { in: removed } },
-      });
-      if (scanned > 0) {
-        throw new ConflictException(
-          `Shoppers have scanned ${scanned} card(s) from the variant(s) you removed; keep those variants`,
-        );
-      }
-      await tx.productVariant.deleteMany({ where: { id: { in: removed } } });
-    }
-
-    // Park kept variants' codes first, so codes can move between variants of
-    // this product without tripping the unique indexes mid-update.
-    await tx.skuAlias.deleteMany({ where: { variant: { productId } } });
-    for (const draft of drafts) {
-      if (!draft.id) continue;
-      await tx.productVariant.update({
-        where: { id: draft.id },
-        data: { gtin: `tmp-${draft.id}`, sku: `tmp-${draft.id}` },
-      });
-    }
-
-    for (const [index, draft] of drafts.entries()) {
-      const data = {
-        gtin: draft.gtin,
-        sku: draft.sku,
-        size: draft.size,
-        colour: draft.colour,
-        isPrimary: index === 0,
-        aliases: { create: draft.aliases.map((code) => ({ code })) },
-      };
-      if (draft.id) {
-        await tx.productVariant.update({ where: { id: draft.id }, data });
-      } else {
-        await tx.productVariant.create({ data: { ...data, productId } });
-      }
-    }
   }
 
   private requireGtin(raw: string): string {
@@ -433,13 +199,8 @@ export class ProductsService {
       error.code === 'P2002'
     ) {
       const target = JSON.stringify(error.meta?.target ?? '');
-      if (target.includes('styleCode')) {
-        return new ConflictException(
-          'Another product already uses this style code',
-        );
-      }
       return new ConflictException(
-        target.includes('sku') || target.includes('code')
+        target.includes('sku')
           ? 'Another product already uses this SKU'
           : 'Another product already uses this GTIN',
       );
