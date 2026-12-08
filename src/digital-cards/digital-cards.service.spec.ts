@@ -9,10 +9,12 @@ describe('DigitalCardsService (unit)', () => {
 
   const prisma = {
     product: { findUnique: jest.fn() },
+    productVariant: { findUnique: jest.fn() },
     digitalCard: {
       create: jest.fn(),
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      update: jest.fn(),
     },
     ownershipClaim: { findMany: jest.fn() },
   };
@@ -57,6 +59,9 @@ describe('DigitalCardsService (unit)', () => {
       logoUrl: null,
       createdAt: new Date('2026-01-01'),
     },
+    category: null,
+    styleCode: null,
+    variants: [],
     sustainabilityInfo: {
       id: 'si-1',
       productId: 'prod-1',
@@ -75,13 +80,18 @@ describe('DigitalCardsService (unit)', () => {
     productId: 'prod-1',
     ownershipVerifiedAt: null,
     createdAt: new Date('2026-01-01'),
+    variantId: null,
+    variant: null,
     product: mockProduct,
     user: { id: owner.id, name: 'Demo User' },
   };
 
   describe('create', () => {
     it('creates a card for the signed-in user from an EAN-13 scan', async () => {
-      prisma.product.findUnique.mockResolvedValue({ id: 'prod-1' });
+      prisma.product.findUnique.mockResolvedValue({
+        id: 'prod-1',
+        variants: [],
+      });
       prisma.digitalCard.findUnique.mockResolvedValue(null);
       prisma.digitalCard.create.mockResolvedValue(mockCard);
 
@@ -92,7 +102,7 @@ describe('DigitalCardsService (unit)', () => {
       );
       expect(prisma.digitalCard.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: { productId: 'prod-1', userId: owner.id },
+          data: { productId: 'prod-1', variantId: null, userId: owner.id },
         }),
       );
       expect(result.created).toBe(true);
@@ -100,7 +110,10 @@ describe('DigitalCardsService (unit)', () => {
     });
 
     it('never exposes the owner email on a card', async () => {
-      prisma.product.findUnique.mockResolvedValue({ id: 'prod-1' });
+      prisma.product.findUnique.mockResolvedValue({
+        id: 'prod-1',
+        variants: [],
+      });
       prisma.digitalCard.findUnique.mockResolvedValue(null);
       prisma.digitalCard.create.mockResolvedValue(mockCard);
 
@@ -110,7 +123,10 @@ describe('DigitalCardsService (unit)', () => {
     });
 
     it('returns the existing card instead of creating a duplicate', async () => {
-      prisma.product.findUnique.mockResolvedValue({ id: 'prod-1' });
+      prisma.product.findUnique.mockResolvedValue({
+        id: 'prod-1',
+        variants: [],
+      });
       prisma.digitalCard.findUnique.mockResolvedValue(mockCard);
 
       const result = await service.create(owner.id, '00614141000418');
@@ -120,7 +136,10 @@ describe('DigitalCardsService (unit)', () => {
     });
 
     it('returns the winning card when two scans race on the unique key', async () => {
-      prisma.product.findUnique.mockResolvedValue({ id: 'prod-1' });
+      prisma.product.findUnique.mockResolvedValue({
+        id: 'prod-1',
+        variants: [],
+      });
       prisma.digitalCard.findUnique
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(mockCard);
@@ -134,6 +153,40 @@ describe('DigitalCardsService (unit)', () => {
       const result = await service.create(owner.id, '0614141000418');
 
       expect(result).toMatchObject({ created: false, card: { id: 'card-1' } });
+    });
+
+    it('records the scanned variant when the GTIN belongs to a size/colour', async () => {
+      prisma.productVariant.findUnique.mockResolvedValue({
+        id: 'var-2',
+        productId: 'prod-1',
+      });
+      prisma.digitalCard.findUnique.mockResolvedValue(null);
+      prisma.digitalCard.create.mockResolvedValue(mockCard);
+
+      await service.create(owner.id, '0614141000418');
+
+      expect(prisma.product.findUnique).not.toHaveBeenCalled();
+      expect(prisma.digitalCard.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { productId: 'prod-1', variantId: 'var-2', userId: owner.id },
+        }),
+      );
+    });
+
+    it('fills in the variant on an older card when it is scanned again', async () => {
+      prisma.productVariant.findUnique.mockResolvedValue({
+        id: 'var-2',
+        productId: 'prod-1',
+      });
+      prisma.digitalCard.findUnique.mockResolvedValue(mockCard);
+      prisma.digitalCard.update.mockResolvedValue(mockCard);
+
+      const result = await service.create(owner.id, '0614141000418');
+
+      expect(result.created).toBe(false);
+      expect(prisma.digitalCard.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { variantId: 'var-2' } }),
+      );
     });
 
     it('rejects a malformed GTIN before touching the database', async () => {
@@ -189,7 +242,10 @@ describe('DigitalCardsService (unit)', () => {
 
   describe('ownership', () => {
     it('reports a new card as unverified with 5 receipt uploads left', async () => {
-      prisma.product.findUnique.mockResolvedValue({ id: 'prod-1' });
+      prisma.product.findUnique.mockResolvedValue({
+        id: 'prod-1',
+        variants: [],
+      });
       prisma.digitalCard.findUnique.mockResolvedValue(null);
       prisma.digitalCard.create.mockResolvedValue(mockCard);
 
