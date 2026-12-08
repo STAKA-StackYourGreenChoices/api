@@ -187,6 +187,7 @@ async function main() {
       update: { name: brand.name, description: brand.description },
       create: {
         ...brand,
+        status: 'ACTIVE',
         logoUrl: `https://placehold.co/200x200/2F5D3A/F6F3EC/png?text=${encodeURIComponent(brand.name[0])}`,
       },
     });

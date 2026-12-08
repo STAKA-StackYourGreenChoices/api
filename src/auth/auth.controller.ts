@@ -17,7 +17,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
-import { UserResponseDto } from '../users/dto/user-response.dto';
+import { CurrentUserResponseDto } from './dto/current-user-response.dto';
 import { LimitAttempts } from './attempts/limit-attempts.decorator';
 
 @ApiTags('auth')
@@ -119,7 +119,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @ApiOkResponse({ type: UserResponseDto })
+  @ApiOkResponse({ type: CurrentUserResponseDto })
   me(@CurrentUser() currentUser: { id: string }) {
     return this.auth.getCurrentUser(currentUser.id);
   }

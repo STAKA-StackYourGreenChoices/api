@@ -53,6 +53,13 @@ details creates a new account; it cannot recover the tombstone's data.
 
 ## Durable cleanup and operational responsibilities
 
+D4 extends these routes to brand memberships, owner-visible contacts, invitation
+metadata, disputes and audit-event metadata. Deletion removes memberships and
+relevant invitations, scrubs dispute text and actor audit metadata, and suspends
+an active brand when its last active owner deletes their account. See the
+[brand lifecycle contract](brand-foundations.md#d3-account-lifecycle-integration)
+for the exact handling and retained business records.
+
 `AccountDeletionTask` is a PostgreSQL outbox committed with the deletion. The API
 worker polls every 60 seconds, takes up to ten due jobs, and uses a conditional
 five-minute lease so multiple instances can safely process jobs. It deletes

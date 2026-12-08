@@ -62,6 +62,11 @@ export class AccountDataController {
         'shares',
         'orders',
         'otpChallenges',
+        'brandMemberships',
+        'brandInvites',
+        'brandContacts',
+        'claimDisputes',
+        'auditLogs',
       ],
       properties: {
         schemaVersion: { type: 'integer', example: 1 },
@@ -72,6 +77,11 @@ export class AccountDataController {
         shares: { type: 'array', items: { type: 'object' } },
         orders: { type: 'array', items: { type: 'object' } },
         otpChallenges: { type: 'array', items: { type: 'object' } },
+        brandMemberships: { type: 'array', items: { type: 'object' } },
+        brandInvites: { type: 'array', items: { type: 'object' } },
+        brandContacts: { type: 'array', items: { type: 'object' } },
+        claimDisputes: { type: 'array', items: { type: 'object' } },
+        auditLogs: { type: 'array', items: { type: 'object' } },
       },
     },
   })

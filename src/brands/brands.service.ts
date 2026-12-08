@@ -46,7 +46,7 @@ export class BrandsService {
   async create(dto: CreateBrandDto): Promise<BrandSummaryDto> {
     try {
       const brand = await this.prisma.brand.create({
-        data: { ...dto, name: dto.name.trim() },
+        data: { ...dto, name: dto.name.trim(), status: 'ACTIVE' },
         select: brandSelect,
       });
       return this.present(brand);

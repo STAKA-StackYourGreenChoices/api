@@ -96,6 +96,8 @@ export class OwnershipService {
           userId: card.userId,
           productId: card.productId,
           method: ClaimMethod.ORDER_MATCH,
+          brandId: card.product.brandId,
+          decidedBy: 'SYSTEM',
           status: ClaimStatus.APPROVED,
           orderId: order.id,
           reviewedAt: now,
@@ -110,6 +112,7 @@ export class OwnershipService {
         },
         data: {
           status: ClaimStatus.REJECTED,
+          decidedBy: 'SYSTEM',
           rejectionReason: 'Not needed: verified by a matching order',
           reviewedAt: now,
         },
@@ -179,6 +182,7 @@ export class OwnershipService {
             userId: card.userId,
             productId: card.productId,
             method: ClaimMethod.RECEIPT,
+            brandId: card.product.brandId,
             receiptPath: stored.path,
             receiptMimeType: stored.mimeType,
           },
@@ -288,6 +292,7 @@ export class OwnershipService {
     await this.prisma.$transaction(async (tx) => {
       const claim = await this.decide(tx, id, {
         status: ClaimStatus.APPROVED,
+        decidedBy: 'ADMIN',
         reviewedById: admin.id,
         reviewedAt: now,
       });
@@ -317,6 +322,7 @@ export class OwnershipService {
     await this.prisma.$transaction((tx) =>
       this.decide(tx, id, {
         status: ClaimStatus.REJECTED,
+        decidedBy: 'ADMIN',
         rejectionReason: trimmed,
         reviewedById: admin.id,
         reviewedAt: new Date(),
@@ -359,7 +365,7 @@ export class OwnershipService {
         userId: true,
         productId: true,
         ownershipVerifiedAt: true,
-        product: { select: { sku: true } },
+        product: { select: { sku: true, brandId: true } },
       },
     });
     if (!card || card.userId !== user.id) {

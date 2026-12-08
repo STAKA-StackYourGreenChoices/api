@@ -1853,7 +1853,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserResponseDto"
+                  "$ref": "#/components/schemas/CurrentUserResponseDto"
                 }
               }
             }
@@ -2176,7 +2176,12 @@
                     "claims",
                     "shares",
                     "orders",
-                    "otpChallenges"
+                    "otpChallenges",
+                    "brandMemberships",
+                    "brandInvites",
+                    "brandContacts",
+                    "claimDisputes",
+                    "auditLogs"
                   ],
                   "properties": {
                     "schemaVersion": {
@@ -2215,6 +2220,36 @@
                       }
                     },
                     "otpChallenges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "brandMemberships": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "brandInvites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "brandContacts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "claimDisputes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "auditLogs": {
                       "type": "array",
                       "items": {
                         "type": "object"
@@ -3793,6 +3828,131 @@
         },
         "required": [
           "token"
+        ]
+      },
+      "CurrentUserBrandDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "REJECTED",
+              "SUSPENDED"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "MEMBER"
+            ]
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "websiteUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "role"
+        ]
+      },
+      "CurrentUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "example": "user@example.com",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "example": "Alex Morgan"
+          },
+          "phone": {
+            "type": "object",
+            "example": "+15551234567",
+            "nullable": true
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether password sign-in is configured; included in auth responses"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "ADMIN"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "BLOCKED"
+            ]
+          },
+          "profileBio": {
+            "type": "object",
+            "nullable": true
+          },
+          "profileAvatarUrl": {
+            "type": "object",
+            "nullable": true
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "brands": {
+            "description": "Current memberships, including inactive brands; an empty array for shoppers without a team",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrentUserBrandDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "phoneVerified",
+          "role",
+          "status",
+          "emailVerified",
+          "createdAt",
+          "updatedAt",
+          "brands"
         ]
       },
       "RequestOtpDto": {

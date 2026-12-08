@@ -283,11 +283,33 @@ export class AuthService {
   async getCurrentUser(userId: string) {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null, status: Status.ACTIVE },
-      select: { ...safeUserSelect, password: true },
+      select: {
+        ...safeUserSelect,
+        password: true,
+        brandMemberships: {
+          orderBy: { brandId: 'asc' },
+          select: {
+            role: true,
+            brand: {
+              select: {
+                id: true,
+                name: true,
+                status: true,
+                logoUrl: true,
+                websiteUrl: true,
+              },
+            },
+          },
+        },
+      },
     });
     if (!user) throw new UnauthorizedException();
-    const { password, ...safe } = user;
-    return { ...safe, hasPassword: Boolean(password) };
+    const { password, brandMemberships, ...safe } = user;
+    return {
+      ...safe,
+      hasPassword: Boolean(password),
+      brands: brandMemberships.map(({ role, brand }) => ({ ...brand, role })),
+    };
   }
 
   async issueTokens(

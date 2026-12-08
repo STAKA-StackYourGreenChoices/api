@@ -126,6 +126,7 @@ describe('Account deletion', () => {
         userId,
         productId: product.id,
         method: 'RECEIPT',
+        brandId: brand.id,
         receiptPath: 'receipts/private.pdf',
         receiptMimeType: 'application/pdf',
         rejectionReason: 'private',
