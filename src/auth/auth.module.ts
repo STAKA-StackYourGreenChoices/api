@@ -6,10 +6,13 @@ import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { RateLimitModule } from '../rate-limit/rate-limit.module';
+import { AttemptLimitInterceptor } from './attempts/attempt-limit.interceptor';
 
 @Module({
   imports: [
     ConfigModule,
+    RateLimitModule,
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -27,7 +30,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     UsersModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, AttemptLimitInterceptor],
   exports: [AuthService],
 })
 export class AuthModule {}

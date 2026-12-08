@@ -1590,6 +1590,17 @@
         "responses": {
           "200": {
             "description": "User authenticated successfully"
+          },
+          "429": {
+            "description": "Attempt limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another attempt is allowed",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -1662,6 +1673,17 @@
         "responses": {
           "200": {
             "description": "Password changed successfully"
+          },
+          "429": {
+            "description": "Attempt limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another attempt is allowed",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -1686,6 +1708,17 @@
         "responses": {
           "200": {
             "description": "Emails a reset link if the account exists. The response is identical either way."
+          },
+          "429": {
+            "description": "Attempt limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another attempt is allowed",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -1748,6 +1781,17 @@
         "responses": {
           "200": {
             "description": "Sends a new email verification link"
+          },
+          "429": {
+            "description": "Attempt limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another attempt is allowed",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "tags": [

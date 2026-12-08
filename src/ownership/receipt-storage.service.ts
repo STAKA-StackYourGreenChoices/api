@@ -75,7 +75,8 @@ export class ReceiptStorageService {
       );
     }
 
-    const path = join('receipts', `${randomUUID()}.${type.ext}`);
+    // Persist portable keys; only filesystem paths use the host separator.
+    const path = `receipts/${randomUUID()}.${type.ext}`;
     await mkdir(join(this.root, 'receipts'), { recursive: true });
     await writeFile(join(this.root, path), buffer, { flag: 'wx', mode: 0o600 });
     return { path, mimeType: type.mime };

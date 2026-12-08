@@ -3,6 +3,7 @@ import { configureApp } from './configure-app';
 
 describe('configureApp', () => {
   const makeApp = () => ({
+    getHttpAdapter: () => ({ set: jest.fn() }),
     useGlobalPipes: jest.fn(),
     enableCors: jest.fn(),
     enableShutdownHooks: jest.fn(),

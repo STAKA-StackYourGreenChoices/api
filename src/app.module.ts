@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { JobsModule } from './jobs/jobs.module';
+import { TooManyAttemptsFilter } from './rate-limit/too-many-attempts.exception';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -16,10 +18,16 @@ import { ProductsModule } from './products/products.module';
 import { SharingModule } from './sharing/sharing.module';
 import { DigitalCardsModule } from './digital-cards/digital-cards.module';
 import { UsersModule } from './users/users.module';
+import { AuditModule } from './audit/audit.module';
+import { EventsModule } from './events/events.module';
+import { MeModule } from './me/me.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PointsModule } from './points/points.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true }),
+    JobsModule,
     PrismaModule,
     MailModule,
     HealthModule,
@@ -31,10 +39,16 @@ import { UsersModule } from './users/users.module';
     SharingModule,
     UsersModule,
     AuthModule,
+    MeModule,
+    AuditModule,
+    EventsModule,
+    NotificationsModule,
+    PointsModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
+    { provide: APP_FILTER, useClass: TooManyAttemptsFilter },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

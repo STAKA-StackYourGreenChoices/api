@@ -10,17 +10,17 @@ import {
 } from '@testcontainers/postgresql';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
+import { startTestRedis, stopTestRedis } from './setup-redis';
 
 let container: StartedPostgreSqlContainer | undefined;
 
 export async function startTestDatabase(): Promise<StartedPostgreSqlContainer> {
+  await startTestRedis();
+  // Always start fresh so every suite exercises the complete migration chain.
   container = await new PostgreSqlContainer('postgres:16-alpine')
     .withDatabase('test')
     .withUsername('test')
     .withPassword('test')
-    // Reuse keeps the container alive between local runs — a big speedup.
-    // Testcontainers ignores this in CI unless explicitly enabled.
-    .withReuse()
     .start();
 
   process.env.DATABASE_URL = container.getConnectionUri();
@@ -40,6 +40,7 @@ export async function startTestDatabase(): Promise<StartedPostgreSqlContainer> {
 }
 
 export async function stopTestDatabase(): Promise<void> {
+  await stopTestRedis();
   await container?.stop();
   container = undefined;
 }
