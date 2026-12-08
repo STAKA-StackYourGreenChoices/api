@@ -12,6 +12,7 @@ import { AuthEmails } from '../mail/auth-emails';
 import { OtpService } from '../otp/otp.service';
 import { VerifyCodeDto } from '../otp/otp.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import { PointsService } from '../points/points.service';
 
 @Injectable()
 export class MeService {
@@ -19,6 +20,7 @@ export class MeService {
     private readonly prisma: PrismaService,
     private readonly otp: OtpService,
     private readonly emails: AuthEmails,
+    private readonly points: PointsService,
   ) {}
 
   async requestPhone(userId: string, phone: string, ip: string) {
@@ -51,6 +53,13 @@ export class MeService {
             select: { ...safeUserSelect, password: true },
           });
           const { password, ...safe } = user;
+          await this.points.earn(
+            userId,
+            'PHONE_VERIFIED',
+            userId,
+            undefined,
+            tx,
+          );
           return {
             consume: true,
             result: { ...safe, hasPassword: Boolean(password) },

@@ -13,6 +13,7 @@ import {
 } from '../../generated/prisma';
 import { isAdmin, RequestUser } from '../auth/request-user';
 import { PrismaService } from '../prisma/prisma.service';
+import { PointsService } from '../points/points.service';
 import {
   ClaimDetailDto,
   ClaimDto,
@@ -47,6 +48,7 @@ export class OwnershipService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receipts: ReceiptStorageService,
+    private readonly points: PointsService,
   ) {}
 
   /* ---------- Shopper side ---------- */
@@ -66,6 +68,7 @@ export class OwnershipService {
   async claimByOrder(cardId: string, user: RequestUser): Promise<OwnershipDto> {
     const card = await this.ownCard(cardId, user);
     if (card.ownershipVerifiedAt) {
+      await this.points.pieceVerified(card.userId, card.productId);
       return this.summary(
         card.userId,
         card.productId,
@@ -122,6 +125,7 @@ export class OwnershipService {
         data: { ownershipVerifiedAt: now },
       });
     });
+    await this.points.pieceVerified(card.userId, card.productId);
     return this.summary(card.userId, card.productId, now);
   }
 
@@ -289,7 +293,7 @@ export class OwnershipService {
 
   async approve(id: string, admin: RequestUser): Promise<ClaimDetailDto> {
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
+    const decided = await this.prisma.$transaction(async (tx) => {
       const claim = await this.decide(tx, id, {
         status: ClaimStatus.APPROVED,
         decidedBy: 'ADMIN',
@@ -304,7 +308,9 @@ export class OwnershipService {
         },
         data: { ownershipVerifiedAt: now },
       });
+      return claim;
     });
+    await this.points.pieceVerified(decided.userId, decided.productId);
     return this.detail(id);
   }
 

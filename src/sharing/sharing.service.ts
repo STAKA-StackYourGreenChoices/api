@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { ClaimStatus } from '../../generated/prisma';
 import { RequestUser } from '../auth/request-user';
 import { PrismaService } from '../prisma/prisma.service';
+import { PointsService } from '../points/points.service';
 import { presentProduct, productInclude } from '../products/product.presenter';
 import { PublicTagDto, ShareLinkDto } from './sharing.dto';
 
@@ -27,13 +28,21 @@ export function newSlug(): string {
  */
 @Injectable()
 export class SharingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly points: PointsService,
+  ) {}
 
   /** Returns the card's live link, creating one (or a fresh slug after a revoke). */
   async share(cardId: string, user: RequestUser): Promise<ShareLinkDto> {
     const card = await this.prisma.digitalCard.findUnique({
       where: { id: cardId },
-      select: { userId: true, ownershipVerifiedAt: true, shareLink: true },
+      select: {
+        userId: true,
+        ownershipVerifiedAt: true,
+        shareLink: true,
+        product: { select: { brandId: true } },
+      },
     });
     if (!card || card.userId !== user.id) {
       throw new NotFoundException(`Digital card ${cardId} not found`);
@@ -42,6 +51,12 @@ export class SharingService {
       throw new ConflictException('Prove you own this piece before sharing it');
     }
     if (card.shareLink && !card.shareLink.revokedAt) {
+      await this.points.earn(
+        user.id,
+        'FIRST_SHARE',
+        cardId,
+        card.product.brandId,
+      );
       return { slug: card.shareLink.slug, createdAt: card.shareLink.createdAt };
     }
 
@@ -50,6 +65,12 @@ export class SharingService {
       create: { cardId, slug: newSlug() },
       update: { slug: newSlug(), revokedAt: null, createdAt: new Date() },
     });
+    await this.points.earn(
+      user.id,
+      'FIRST_SHARE',
+      cardId,
+      card.product.brandId,
+    );
     return { slug: link.slug, createdAt: link.createdAt };
   }
 

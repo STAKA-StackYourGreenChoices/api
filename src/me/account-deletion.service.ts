@@ -78,6 +78,7 @@ export class AccountDeletionService {
 
   private async erase(tx: Prisma.TransactionClient, user: User) {
     const { id: userId, phone } = user;
+    await tx.pointsEntry.deleteMany({ where: { userId } });
     await tx.notification.deleteMany({ where: { userId } });
     await tx.deviceToken.deleteMany({ where: { userId } });
     await tx.notificationSettings.deleteMany({ where: { userId } });
@@ -96,6 +97,7 @@ export class AccountDeletionService {
       where: { id: userId },
       data: {
         name: 'Deleted user',
+        pointsBalance: 0,
         email: null,
         phone: null,
         password: null,

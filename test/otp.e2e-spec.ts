@@ -71,6 +71,14 @@ describe('Phone OTP sign-in (e2e)', () => {
       user: { email: null, phone, phoneVerified: true, hasPassword: false },
     });
     expect(response.body.user).not.toHaveProperty('password');
+    expect(
+      await prisma.pointsEntry.count({
+        where: {
+          userId: response.body.user.id as string,
+          ruleKey: 'PHONE_VERIFIED',
+        },
+      }),
+    ).toBe(1);
     const stored = await prisma.otpChallenge.findUniqueOrThrow({
       where: { id: code.challengeId },
     });

@@ -17,6 +17,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import { TooManyAttemptsException } from '../rate-limit/too-many-attempts.exception';
 import { SmsSender } from './sms.sender';
+import { PointsService } from '../points/points.service';
 import { VerifyCodeDto, VerifyOtpDto } from './otp.dto';
 
 @Injectable()
@@ -27,6 +28,7 @@ export class OtpService {
     private readonly config: ConfigService,
     private readonly sms: SmsSender,
     private readonly auth: AuthService,
+    private readonly points: PointsService,
   ) {}
 
   async request(phone: string, ip: string, userId?: string) {
@@ -103,6 +105,7 @@ export class OtpService {
         });
       }
       const { password, deletedAt, ...safe } = user;
+      await this.points.earn(user.id, 'PHONE_VERIFIED', user.id, undefined, tx);
       void deletedAt;
       return {
         consume: true,

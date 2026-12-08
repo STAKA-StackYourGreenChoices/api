@@ -2666,7 +2666,9 @@
                     "events",
                     "notifications",
                     "devices",
-                    "notificationSettings"
+                    "notificationSettings",
+                    "points",
+                    "pointsBalance"
                   ],
                   "properties": {
                     "schemaVersion": {
@@ -2760,6 +2762,15 @@
                     },
                     "notificationSettings": {
                       "type": "object"
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "pointsBalance": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -3299,6 +3310,120 @@
         ],
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/me/points": {
+      "get": {
+        "operationId": "PointsController_history",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "points"
+        ]
+      }
+    },
+    "/admin/reward-rules": {
+      "get": {
+        "operationId": "PointsController_rules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "points"
+        ]
+      }
+    },
+    "/admin/reward-rules/{key}": {
+      "patch": {
+        "operationId": "PointsController_update",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "points"
+        ]
+      }
+    },
+    "/admin/users/{id}/points": {
+      "post": {
+        "operationId": "PointsController_adjust",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "points"
         ]
       }
     }
@@ -5207,6 +5332,45 @@
             "type": "boolean"
           }
         }
+      },
+      "RewardRuleDto": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "number"
+          },
+          "dailyCap": {
+            "type": "number"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "points",
+          "dailyCap",
+          "enabled"
+        ]
+      },
+      "AdjustmentDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "amount",
+          "reason",
+          "requestId"
+        ]
       }
     }
   }

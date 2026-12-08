@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ClaimMethod, ClaimStatus, Role } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
+import { PointsService } from '../points/points.service';
 import { OwnershipService } from './ownership.service';
 import { ReceiptStorageService } from './receipt-storage.service';
 
@@ -68,6 +69,7 @@ describe('OwnershipService (unit)', () => {
     service = new OwnershipService(
       prisma as unknown as PrismaService,
       receipts as unknown as ReceiptStorageService,
+      { pieceVerified: jest.fn() } as unknown as PointsService,
     );
   });
 
