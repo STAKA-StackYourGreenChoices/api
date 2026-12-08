@@ -43,7 +43,11 @@ export class LocalStorageDriver implements StorageDriver {
   }
 
   async delete(key: string): Promise<void> {
-    await unlink(this.resolveInside(key)).catch(() => undefined);
+    try {
+      await unlink(this.resolveInside(key));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
 
   signedUrl(key: string, options: SignedUrlOptions): Promise<string> {

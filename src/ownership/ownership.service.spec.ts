@@ -10,6 +10,8 @@ import { ReceiptStorageService } from './receipt-storage.service';
 
 describe('OwnershipService (unit)', () => {
   const prisma = {
+    user: { findFirst: jest.fn() },
+    accountDeletionTask: { create: jest.fn() },
     digitalCard: {
       findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),
@@ -50,6 +52,7 @@ describe('OwnershipService (unit)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.user.findFirst.mockResolvedValue({ id: 'user-1' });
     prisma.$transaction.mockImplementation(
       (callback: (tx: typeof prisma) => unknown) => callback(prisma),
     );
@@ -153,6 +156,17 @@ describe('OwnershipService (unit)', () => {
   });
 
   describe('claimByReceipt', () => {
+    it('rejects an upload that raced with account deletion and schedules failed cleanup', async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+      receipts.remove.mockRejectedValueOnce(new Error('storage down'));
+      await expect(
+        service.claimByReceipt('card-1', shopper, Buffer.from('x')),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.ownershipClaim.create).not.toHaveBeenCalled();
+      expect(prisma.accountDeletionTask.create).toHaveBeenCalledWith({
+        data: { receiptPaths: ['receipts/r.jpg'] },
+      });
+    });
     it('stores the file and opens a pending claim', async () => {
       prisma.ownershipClaim.findMany.mockResolvedValue(receiptClaims(2));
 

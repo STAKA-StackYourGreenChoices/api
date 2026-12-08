@@ -55,7 +55,7 @@ export class CardShareController {
 export class PublicTagsController {
   constructor(private readonly sharing: SharingService) {}
 
-  @PublicEndpoint()
+  @PublicEndpoint({ maxAge: 0 })
   @Get(':slug')
   @ApiOkResponse({ type: PublicTagDto })
   @ApiNotFoundResponse({ description: 'Not shared, or sharing was turned off' })

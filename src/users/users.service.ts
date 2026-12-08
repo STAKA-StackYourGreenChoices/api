@@ -178,7 +178,7 @@ export class UsersService {
 
     try {
       return await this.prisma.user.update({
-        where: { id },
+        where: { id, deletedAt: null },
         data,
         select: UsersService.safeUserSelect,
       });
