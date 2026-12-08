@@ -157,6 +157,8 @@ export class AccountDataService {
             contactName: true,
             contactEmail: true,
             contactPhone: true,
+            reviewReason: true,
+            reviewedAt: true,
           },
           orderBy: { id: 'asc' },
         });

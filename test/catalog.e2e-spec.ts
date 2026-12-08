@@ -53,21 +53,20 @@ describe('Catalog admin (e2e)', () => {
     userToken = user.body.accessToken;
   });
 
-  const createBrand = (name = 'GreenCo') =>
-    http()
-      .post('/brands')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ name, description: 'Sustainable basics' })
-      .expect(201);
+  const createBrand = async (name = 'GreenCo') => ({
+    body: await prisma.brand.create({
+      data: { name, description: 'Sustainable basics', status: 'ACTIVE' },
+    }),
+  });
 
   describe('brands', () => {
-    it('lets an admin create a brand and rejects a duplicate name', async () => {
+    it('retires direct admin brand creation', async () => {
       await createBrand();
       await http()
         .post('/brands')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'GreenCo' })
-        .expect(409);
+        .expect(403);
     });
 
     it('forbids non-admins from creating brands but lets them list', async () => {
@@ -104,7 +103,7 @@ describe('Catalog admin (e2e)', () => {
       await http()
         .delete(`/brands/${brand.body.id}`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .expect(409);
+        .expect(403);
     });
   });
 

@@ -146,13 +146,32 @@ export class AccountDeletionService {
         },
       });
       if (membership.role === 'OWNER' && remainingOwners === 0) {
+        const application = await tx.brand.findUniqueOrThrow({
+          where: { id: membership.brandId },
+        });
+        const files = [
+          application.businessDocumentPath,
+          application.applicationLogoPath,
+        ].filter((path): path is string => Boolean(path));
+        if (files.length)
+          await tx.accountDeletionTask.create({
+            data: { receiptPaths: files },
+          });
         await tx.brand.updateMany({
           where: { id: membership.brandId, status: 'ACTIVE' },
           data: { status: 'SUSPENDED' },
         });
         await tx.brand.update({
           where: { id: membership.brandId },
-          data: { contactName: null, contactEmail: null, contactPhone: null },
+          data: {
+            contactName: null,
+            contactEmail: null,
+            contactPhone: null,
+            businessDocumentPath: null,
+            businessDocumentMimeType: null,
+            applicationLogoPath: null,
+            reviewReason: null,
+          },
         });
         await tx.brandInvite.deleteMany({
           where: { brandId: membership.brandId },

@@ -1,5 +1,6 @@
 import {
   Body,
+  ForbiddenException,
   Controller,
   Delete,
   Get,
@@ -50,7 +51,8 @@ export class BrandsController {
   @ApiCreatedResponse({ type: BrandSummaryDto })
   @ApiConflictResponse({ description: 'Brand name already exists' })
   create(@Body() dto: CreateBrandDto) {
-    return this.brands.create(dto);
+    void dto;
+    throw new ForbiddenException('Use brand applications');
   }
 
   @Patch(':id')
@@ -59,7 +61,9 @@ export class BrandsController {
   @ApiNotFoundResponse()
   @ApiConflictResponse({ description: 'Brand name already exists' })
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBrandDto) {
-    return this.brands.update(id, dto);
+    void id;
+    void dto;
+    throw new ForbiddenException('Use the brand portal');
   }
 
   @Delete(':id')
@@ -69,6 +73,7 @@ export class BrandsController {
   @ApiNotFoundResponse()
   @ApiConflictResponse({ description: 'Brand still has products' })
   remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.brands.remove(id);
+    void id;
+    throw new ForbiddenException('Use brand suspension');
   }
 }
