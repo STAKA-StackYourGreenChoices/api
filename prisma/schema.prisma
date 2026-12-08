@@ -43,10 +43,12 @@ enum Status {
 
 model User {
   id                     String           @id @default(uuid())
-  email                  String           @unique
+  email                  String?          @unique
   name                   String
   phone                  String?          @unique
-  password               String
+  password               String?
+  phoneVerified          Boolean          @default(false)
+  otpChallenges          OtpChallenge[]
   role                   Role             @default(USER)
   status                 Status           @default(ACTIVE)
   profileBio             String?
@@ -195,4 +197,26 @@ model ShareLink {
   card      DigitalCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
   createdAt DateTime    @default(now())
   revokedAt DateTime?
+}
+
+enum OtpPurpose {
+  SIGN_IN
+  LINK_PHONE
+}
+
+model OtpChallenge {
+  id         String     @id @default(uuid())
+  phone      String
+  purpose    OtpPurpose
+  userId     String?
+  user       User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash   String
+  attempts   Int        @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  @@index([phone, purpose, createdAt])
+  @@index([userId])
+  @@index([expiresAt])
 }

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JobsModule } from './jobs/jobs.module';
+import { OtpModule } from './otp/otp.module';
 import { TooManyAttemptsFilter } from './rate-limit/too-many-attempts.exception';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -44,6 +45,7 @@ import { PointsModule } from './points/points.module';
     EventsModule,
     NotificationsModule,
     PointsModule,
+    OtpModule,
   ],
   controllers: [AppController],
   providers: [

@@ -111,13 +111,64 @@ This issue is split into two commits:
 2. Redis/BullMQ, Redis-backed authentication attempt limits, and trusted-proxy
    client IP handling.
 
-`MeModule` is registered for the account endpoints coming in D2/D3 and currently
-exposes no routes. `EventsModule`, `PointsModule`, `NotificationsModule`, and
+`MeModule` contains D2's account endpoints and will host D3's export/deletion.
+`EventsModule`, `PointsModule`, `NotificationsModule`, and
 `AuditModule` export injectable placeholder services. Import the corresponding
 module in consumers; the services intentionally have no methods or side effects
 until their feature branches define the contracts and implementations.
 
-## Docker
+## Phone OTP sign-in (STA-24, part 1)
+
+`POST /auth/otp/request` accepts `{ phone }` in E.164 format (for example
+`+919876543210`) and always returns `{ challengeId, expiresInSeconds: 300,
+resendInSeconds: 30 }` regardless of account existence. The development SMS
+driver writes the six-digit code to the API log. Codes are never returned over
+HTTP and only a keyed hash is stored in PostgreSQL.
+
+`POST /auth/otp/verify` accepts `{ challengeId, code, name? }`. A correct code
+for a new number without a name returns `{ result: "NAME_REQUIRED" }`; submit
+the same challenge/code with a name to finish. Success returns
+`{ result: "SIGNED_IN", accessToken, refreshToken, user, isNewUser }`.
+`/auth/me` and token responses include `phoneVerified` and `hasPassword`; email
+can be null. Existing email/password registration and sign-in remain available.
+
+Codes expire after five minutes. Five wrong codes exhaust a challenge; further
+verification returns 429 with `Retry-After`. Requests are limited to one per
+phone per 30 seconds, five per phone per hour, and twenty per client IP per hour.
+Resending invalidates previous challenges for the same phone and purpose.
+Row and phone locks prevent concurrent consumption or duplicate user creation.
+Inactive/deleted accounts cannot sign in. The migration preserves all v1 users
+and initially marks their previously unverified phone numbers as unverified.
+
+## Account sign-in methods (STA-24, part 2)
+
+All `/me/*` routes require a bearer access token:
+
+| Method and route | Body | Result |
+|---|---|---|
+| `POST /me/phone` | `{ phone }` | OTP challenge; current phone stays unchanged |
+| `POST /me/phone/verify` | `{ challengeId, code }` | Updated safe user, including `hasPassword` |
+| `DELETE /me/phone` | None | Removes phone only if email and password remain |
+| `POST /me/email` | `{ email }` | Adds an email to an account without one; sends verification |
+| `POST /me/password` | `{ newPassword }` | Sets the first password; revokes refresh tokens |
+
+Phone-link challenges are bound to their requesting user and cannot sign in or
+be used by another account. Duplicate phones/emails return 409, including a
+phone claimed between code request and verification. Existing email/password
+values cannot be overwritten using setup endpoints; password changes continue
+through `/auth/change-password` with the current password. First-password setup
+accepts 8–72 UTF-8 bytes and at least eight characters.
+
+`PATCH /users/:id` now rejects email and phone fields (including null), so profile
+editing cannot bypass phone verification or remove the last sign-in method.
+Clients should use the `/me` routes for sign-in methods; name, bio, and avatar
+updates are unchanged. Phone-link requests are additionally capped at five per
+user per 15 minutes, email setup at three, and password setup at five.
+
+The two commits for STA-24 separate schema/OTP sign-in from account management.
+No real SMS provider is configured; the console driver is for development.
+
+## Building the Docker image
 
 ```bash
 docker build -t api:local .

@@ -15,6 +15,7 @@ const user = {
   email: 'user@example.com',
   name: 'Example User',
   phone: null,
+  phoneVerified: false,
   role: Role.USER,
   status: Status.ACTIVE,
   profileBio: null,
@@ -90,7 +91,7 @@ describe('AuthService (unit)', () => {
       ).resolves.toEqual({
         accessToken: 'access-token',
         refreshToken: expect.any(String),
-        user,
+        user: { ...user, hasPassword: true },
       });
       expect(users.create).toHaveBeenCalledTimes(1);
       expect(prisma.refreshToken.create).toHaveBeenCalledWith(
@@ -130,7 +131,7 @@ describe('AuthService (unit)', () => {
       await expect(service.login(user.email, 'Password123!')).resolves.toEqual({
         accessToken: 'access-token',
         refreshToken: expect.any(String),
-        user,
+        user: { ...user, hasPassword: true },
       });
       expect(prisma.refreshToken.create).toHaveBeenCalled();
     });
@@ -192,6 +193,7 @@ describe('AuthService (unit)', () => {
       token: 'old-refresh-token',
       user: {
         ...user,
+        password: 'test-hash',
         deletedAt: null,
       },
     };
@@ -204,7 +206,7 @@ describe('AuthService (unit)', () => {
       await expect(service.refresh('old-refresh-token')).resolves.toEqual({
         accessToken: 'access-token',
         refreshToken: expect.any(String),
-        user,
+        user: { ...user, hasPassword: true },
       });
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({

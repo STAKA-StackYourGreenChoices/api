@@ -74,7 +74,7 @@ export class ClaimQueryDto {
 export class ClaimUserDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
-  @ApiProperty() email!: string;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
 }
 
 export class ClaimProductDto {

@@ -30,6 +30,7 @@ export class UsersService {
     email: true,
     name: true,
     phone: true,
+    phoneVerified: true,
     role: true,
     status: true,
     profileBio: true,
@@ -94,11 +95,12 @@ export class UsersService {
         throw error;
       });
 
-    await this.authEmails.sendVerification(
-      user.email,
-      user.name,
-      emailVerificationToken,
-    );
+    if (user.email)
+      await this.authEmails.sendVerification(
+        user.email,
+        user.name,
+        emailVerificationToken,
+      );
     return user;
   }
 
@@ -154,24 +156,10 @@ export class UsersService {
       );
     }
 
-    if (dto.email !== undefined) {
-      const duplicateEmail = await this.prisma.user.findUnique({
-        where: { email: dto.email },
-        select: { id: true },
-      });
-      if (duplicateEmail && duplicateEmail.id !== id) {
-        throw new ConflictException('Email is already in use');
-      }
-    }
-
-    if (dto.phone !== undefined) {
-      const duplicatePhone = await this.prisma.user.findUnique({
-        where: { phone: dto.phone },
-        select: { id: true },
-      });
-      if (duplicatePhone && duplicatePhone.id !== id) {
-        throw new ConflictException('Phone is already in use');
-      }
+    if (dto.email !== undefined || dto.phone !== undefined) {
+      throw new BadRequestException(
+        'Sign-in methods must use /me/email or /me/phone',
+      );
     }
 
     const isAdmin =
@@ -180,9 +168,7 @@ export class UsersService {
         : actingUser.role === Role.ADMIN;
     const data: Prisma.UserUpdateInput = {};
 
-    if (dto.email !== undefined) data.email = dto.email;
     if (dto.name !== undefined) data.name = dto.name;
-    if (dto.phone !== undefined) data.phone = dto.phone;
     if (dto.profileBio !== undefined) data.profileBio = dto.profileBio;
     if (dto.profileAvatarUrl !== undefined) {
       data.profileAvatarUrl = dto.profileAvatarUrl;
