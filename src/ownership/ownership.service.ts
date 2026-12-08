@@ -205,6 +205,25 @@ export class OwnershipService {
     };
   }
 
+  /** A short-lived signed link to the receipt, for its uploader or an admin. */
+  async receiptLink(claimId: string, requester: RequestUser) {
+    const claim = await this.prisma.ownershipClaim.findUnique({
+      where: { id: claimId },
+      select: { userId: true, receiptPath: true, receiptMimeType: true },
+    });
+    if (
+      !claim ||
+      !claim.receiptPath ||
+      (claim.userId !== requester.id && !isAdmin(requester))
+    ) {
+      throw new NotFoundException('Receipt not found');
+    }
+    return this.receipts.link(
+      claim.receiptPath,
+      claim.receiptMimeType ?? 'application/octet-stream',
+    );
+  }
+
   /* ---------- Admin review ---------- */
 
   async list(query: ClaimQueryDto): Promise<ClaimPageDto> {

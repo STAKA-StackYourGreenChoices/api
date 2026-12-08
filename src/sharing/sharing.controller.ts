@@ -16,8 +16,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Public } from '../auth/decorators/public.decorator';
 import type { RequestUser } from '../auth/request-user';
+import { PublicEndpoint } from '../public-api/public-endpoint.decorator';
 import { PublicTagDto, ShareLinkDto } from './sharing.dto';
 import { SharingService } from './sharing.service';
 
@@ -55,7 +55,7 @@ export class CardShareController {
 export class PublicTagsController {
   constructor(private readonly sharing: SharingService) {}
 
-  @Public()
+  @PublicEndpoint()
   @Get(':slug')
   @ApiOkResponse({ type: PublicTagDto })
   @ApiNotFoundResponse({ description: 'Not shared, or sharing was turned off' })

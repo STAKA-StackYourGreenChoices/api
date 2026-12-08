@@ -1,8 +1,10 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { FileTokenSigner } from '../storage/file-token';
+import { LocalStorageDriver } from '../storage/local-storage.driver';
+import { StorageService } from '../storage/storage.service';
 import {
   detectReceiptType,
   MAX_RECEIPT_BYTES,
@@ -37,12 +39,16 @@ describe('detectReceiptType', () => {
 describe('ReceiptStorageService', () => {
   let dir: string;
   let storage: ReceiptStorageService;
+  let signer: FileTokenSigner;
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'staka-receipts-'));
-    storage = new ReceiptStorageService({
-      get: () => dir,
-    } as unknown as ConfigService);
+    signer = new FileTokenSigner('test-secret');
+    storage = new ReceiptStorageService(
+      new StorageService(
+        new LocalStorageDriver(dir, 'http://api.test', signer),
+      ),
+    );
   });
 
   afterEach(() => rm(dir, { recursive: true, force: true }));
@@ -66,6 +72,30 @@ describe('ReceiptStorageService', () => {
       storage.save(Buffer.concat([JPEG, Buffer.alloc(MAX_RECEIPT_BYTES)])),
     ).rejects.toThrow(/5 MB/);
     await expect(storage.save(Buffer.from('hello'))).rejects.toThrow(/photo/);
+  });
+
+  it('gives a short-lived signed link that names the receipt', async () => {
+    const saved = await storage.save(PDF);
+    const link = await storage.link(saved.path, saved.mimeType);
+
+    expect(link.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(link.expiresAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 5 * 60_000,
+    );
+    const token = link.url.replace('http://api.test/files/', '');
+    expect(signer.verify(token)).toMatchObject({
+      key: saved.path,
+      contentType: 'application/pdf',
+      fileName: 'receipt.pdf',
+    });
+  });
+
+  it('removes a stored receipt', async () => {
+    const saved = await storage.save(JPEG);
+    await storage.remove(saved.path);
+    await expect(storage.open(saved.path)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('never reads outside its folder', async () => {

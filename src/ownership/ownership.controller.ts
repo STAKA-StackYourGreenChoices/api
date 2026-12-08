@@ -35,6 +35,7 @@ import {
   ClaimQueryDto,
   OwnershipDto,
   RejectClaimDto,
+  SignedLinkDto,
 } from './dto/ownership.dto';
 import { OwnershipService } from './ownership.service';
 import { MAX_RECEIPT_BYTES } from './receipt-storage.service';
@@ -145,6 +146,19 @@ export class ClaimsController {
       'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self'",
     });
     return new StreamableFile(file.stream);
+  }
+
+  @Get(':id/receipt/link')
+  @ApiOkResponse({
+    type: SignedLinkDto,
+    description: 'A signed link to the receipt that works for 5 minutes',
+  })
+  @ApiNotFoundResponse()
+  receiptLink(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.ownership.receiptLink(id, user);
   }
 
   @Post(':id/approve')

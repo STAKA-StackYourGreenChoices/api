@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { trustedProxy } from './common/client-ip';
@@ -25,17 +26,40 @@ export function configureApp(app: INestApplication): INestApplication {
     }),
   );
 
-  app.enableCors({
-    origin: (process.env.CORS_ORIGINS ?? '').split(',').filter(Boolean),
-    credentials: true,
-    exposedHeaders: ['Retry-After'],
-  });
+  // /public/* (shared tags, wardrobes, view beacons) is readable from any
+  // site and never uses cookies; everything else is limited to our own apps.
+  const origins = (process.env.CORS_ORIGINS ?? '').split(',').filter(Boolean);
+  app.enableCors(
+    (
+      req: { url?: string },
+      callback: (err: Error | null, options: CorsOptions) => void,
+    ) =>
+      callback(
+        null,
+        isPublicPath(req.url)
+          ? {
+              origin: '*',
+              credentials: false,
+              methods: ['GET', 'POST'],
+              exposedHeaders: ['Retry-After'],
+            }
+          : {
+              origin: origins,
+              credentials: true,
+              exposedHeaders: ['Retry-After'],
+            },
+      ),
+  );
 
   // Required for graceful Docker stops: without it SIGTERM never reaches Nest's
   // shutdown hooks and in-flight requests are killed rather than drained.
   app.enableShutdownHooks();
 
   return app;
+}
+
+export function isPublicPath(url?: string): boolean {
+  return /^\/public(\/|\?|$)/.test(url ?? '');
 }
 
 export function setupSwagger(app: INestApplication): void {
