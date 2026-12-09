@@ -364,27 +364,28 @@ model DigitalCard {
 /// Proof that a user bought a product. Approving one verifies their card.
 model OwnershipClaim {
   brandId         String
-  brand           Brand           @relation(fields: [brandId], references: [id])
+  brand           Brand            @relation(fields: [brandId], references: [id])
   decidedBy       ClaimDecidedBy?
   dispute         ClaimDispute?
-  id              String          @id @default(uuid())
+  analysis        ReceiptAnalysis?
+  id              String           @id @default(uuid())
   userId          String
-  user            User            @relation("ClaimOwner", fields: [userId], references: [id], onDelete: Cascade)
+  user            User             @relation("ClaimOwner", fields: [userId], references: [id], onDelete: Cascade)
   productId       String
-  product         Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product         Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
   method          ClaimMethod
-  status          ClaimStatus     @default(PENDING)
+  status          ClaimStatus      @default(PENDING)
   /// ORDER_MATCH: the paid order that contained the product.
   orderId         String?
-  order           Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  order           Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
   /// RECEIPT: path of the uploaded file, relative to UPLOADS_DIR. Never public.
   receiptPath     String?
   receiptMimeType String?
   rejectionReason String?
   reviewedById    String?
-  reviewedBy      User?           @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedBy      User?            @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedAt      DateTime?
-  createdAt       DateTime        @default(now())
+  createdAt       DateTime         @default(now())
 
   @@index([userId, productId])
   @@index([status, createdAt])
@@ -542,4 +543,48 @@ model WardrobeShare {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime  @default(now())
   revokedAt DateTime?
+}
+
+enum ReceiptAnalysisStatus {
+  /// Waiting for (or in) the background job.
+  PENDING
+  DONE
+  /// Too little text could be read (blurry photo, handwriting, ...).
+  UNREADABLE
+  /// The job failed (e.g. OCR isn't installed); a person checks it as usual.
+  FAILED
+}
+
+/// What the automatic check read from a receipt. Advisory only: a brand or
+/// STAKA still decides the claim.
+model ReceiptAnalysis {
+  id                 String                @id @default(uuid())
+  claimId            String                @unique
+  claim              OwnershipClaim        @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  status             ReceiptAnalysisStatus @default(PENDING)
+  /// SHA-256 of the uploaded file, to spot the same receipt used twice.
+  fileHash           String
+  /// pdf-text (a PDF's own text layer) or ocr.
+  source             String?
+  text               String?
+  shopName           String?
+  purchaseDate       DateTime?
+  /// In minor units (paise).
+  totalMinor         Int?
+  /// [{ text, amountMinor }]
+  lines              Json?
+  brandMatch         Boolean?
+  productMatch       Boolean?
+  dateOk             Boolean?
+  /// 0-100; higher means the receipt more likely proves the purchase.
+  score              Int?
+  /// Another shopper's claim with the same file. Never shown to brands.
+  duplicateOfClaimId String?
+  error              String?
+  attempts           Int                   @default(0)
+  createdAt          DateTime              @default(now())
+  completedAt        DateTime?
+
+  @@index([fileHash])
+  @@index([status, createdAt])
 }

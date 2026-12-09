@@ -2104,6 +2104,14 @@
         "operationId": "ClaimsController_list",
         "parameters": [
           {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ClaimSort"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -2292,6 +2300,14 @@
       "get": {
         "operationId": "BrandClaimsController_list",
         "parameters": [
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ClaimSort"
+            }
+          },
           {
             "name": "status",
             "required": false,
@@ -2535,6 +2551,32 @@
         },
         "tags": [
           "brand portal"
+        ]
+      }
+    },
+    "/admin/claims/{id}/analysis/rerun": {
+      "post": {
+        "operationId": "AdminClaimsController_rerunAnalysis",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The automatic receipt check runs again in the background"
+          },
+          "404": {
+            "description": "No receipt on this claim"
+          }
+        },
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -5716,6 +5758,13 @@
           "message"
         ]
       },
+      "ClaimSort": {
+        "type": "string",
+        "enum": [
+          "date",
+          "score"
+        ]
+      },
       "ClaimUserDto": {
         "type": "object",
         "properties": {
@@ -5773,6 +5822,16 @@
           "sku",
           "brandName"
         ]
+      },
+      "ReceiptAnalysisStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "DONE",
+          "UNREADABLE",
+          "FAILED"
+        ],
+        "description": "Receipt claims only"
       },
       "ClaimDto": {
         "type": "object",
@@ -5843,6 +5902,22 @@
           },
           "dispute": {
             "$ref": "#/components/schemas/ClaimDisputeDto"
+          },
+          "analysisStatus": {
+            "description": "Receipt claims only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptAnalysisStatus"
+              }
+            ]
+          },
+          "score": {
+            "type": "number",
+            "description": "Automatic check score, 0-100"
+          },
+          "isDuplicate": {
+            "type": "boolean",
+            "description": "The same receipt file was used by another shopper"
           }
         },
         "required": [
@@ -5879,6 +5954,102 @@
           "total",
           "page",
           "limit"
+        ]
+      },
+      "ReceiptLineDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "example": "ORGANIC COTTON TEE M"
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 129900,
+            "description": "Minor units (paise)"
+          }
+        },
+        "required": [
+          "text",
+          "amountMinor"
+        ]
+      },
+      "ReceiptAnalysisDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptAnalysisStatus"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "pdf-text",
+              "ocr"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "description": "0-100; higher is more convincing"
+          },
+          "isDuplicate": {
+            "type": "boolean",
+            "description": "The same file was used by another shopper (details for STAKA only)"
+          },
+          "duplicateOfClaimId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "STAKA admins only: the other claim with the same file"
+          },
+          "shopName": {
+            "type": "string"
+          },
+          "purchaseDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totalMinor": {
+            "type": "number",
+            "description": "Minor units (paise)"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLineDto"
+            }
+          },
+          "brandMatch": {
+            "type": "boolean",
+            "description": "The brand name appears on the receipt"
+          },
+          "productMatch": {
+            "type": "boolean",
+            "description": "The product name, a SKU, a shop code or the barcode appears"
+          },
+          "dateOk": {
+            "type": "boolean",
+            "description": "A purchase date was found, not in the future and under 3 years old"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the check could not run"
+          },
+          "text": {
+            "type": "string",
+            "description": "All the text that was read"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "isDuplicate",
+          "lines"
         ]
       },
       "ClaimDetailDto": {
@@ -5950,6 +6121,30 @@
           },
           "dispute": {
             "$ref": "#/components/schemas/ClaimDisputeDto"
+          },
+          "analysisStatus": {
+            "description": "Receipt claims only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptAnalysisStatus"
+              }
+            ]
+          },
+          "score": {
+            "type": "number",
+            "description": "Automatic check score, 0-100"
+          },
+          "isDuplicate": {
+            "type": "boolean",
+            "description": "The same receipt file was used by another shopper"
+          },
+          "analysis": {
+            "description": "The automatic check of this receipt",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptAnalysisDto"
+              }
+            ]
           },
           "history": {
             "description": "All of this shopper's claims for this product, oldest first",

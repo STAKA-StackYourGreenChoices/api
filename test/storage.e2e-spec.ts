@@ -117,7 +117,7 @@ describe('Private file storage (e2e)', () => {
       .expect(200);
     const token = link.body.url.split('/files/')[1] as string;
     await http()
-      .get(`/files/${token.slice(0, -2)}xx`)
+      .get(`/files/${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`)
       .expect(404);
     await http().get('/files/nonsense').expect(404);
   });

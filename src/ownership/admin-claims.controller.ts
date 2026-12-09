@@ -10,6 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -19,6 +20,7 @@ import { Role } from '../../generated/prisma';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { RequestUser } from '../auth/request-user';
+import { ReceiptAnalysisService } from '../receipt-analysis/receipt-analysis.service';
 import { ClaimReviewService } from './claim-review.service';
 import {
   ClaimDetailDto,
@@ -34,7 +36,21 @@ import {
 @Roles(Role.ADMIN)
 @Controller('admin')
 export class AdminClaimsController {
-  constructor(private readonly review: ClaimReviewService) {}
+  constructor(
+    private readonly review: ClaimReviewService,
+    private readonly analysis: ReceiptAnalysisService,
+  ) {}
+
+  @Post('claims/:id/analysis/rerun')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiAcceptedResponse({
+    description: 'The automatic receipt check runs again in the background',
+  })
+  @ApiNotFoundResponse({ description: 'No receipt on this claim' })
+  async rerunAnalysis(@Param('id', ParseUUIDPipe) id: string) {
+    await this.analysis.rerun(id);
+    return { status: 'PENDING' };
+  }
 
   @Post('claims/:id/override')
   @HttpCode(HttpStatus.OK)
