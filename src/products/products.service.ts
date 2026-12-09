@@ -126,30 +126,42 @@ export class ProductsService {
    * Barcode lookup. Any variant's GTIN finds its product; `matchedVariant`
    * says which size/colour was scanned.
    */
-  async findByGtin(rawGtin: string): Promise<ProductLookupDto> {
+  async findByGtin(
+    rawGtin: string,
+    options: { includeHidden?: boolean } = {},
+  ): Promise<ProductLookupDto> {
     const gtin = this.requireGtin(rawGtin);
     const variant = await this.prisma.productVariant.findUnique({
       where: { gtin },
       select: { id: true, product: { include: productInclude } },
     });
-    if (variant) return this.lookup(variant.product, variant.id);
+    if (variant && (options.includeHidden || !variant.product.hidden)) {
+      return this.lookup(variant.product, variant.id);
+    }
 
     // Products written before variants existed (or straight to the table).
-    const product = await this.prisma.product.findUnique({
-      where: { gtin },
-      include: productInclude,
-    });
-    if (!product) {
+    const product = variant
+      ? null
+      : await this.prisma.product.findUnique({
+          where: { gtin },
+          include: productInclude,
+        });
+    if (!product || (product.hidden && !options.includeHidden)) {
       throw new NotFoundException(`Product with gtin ${gtin} not found`);
     }
     return this.lookup(product, product.variants[0]?.id);
   }
 
   /** Any variant's SKU, or another shop's code for it, finds the product. */
-  async findBySku(rawSku: string): Promise<ProductLookupDto> {
+  async findBySku(
+    rawSku: string,
+    options: { includeHidden?: boolean } = {},
+  ): Promise<ProductLookupDto> {
     const sku = rawSku.trim();
+    const hiddenFilter = options.includeHidden ? {} : { hidden: false };
     const variant = await this.prisma.productVariant.findFirst({
       where: {
+        product: hiddenFilter,
         OR: [
           { sku: { equals: sku, mode: 'insensitive' } },
           { aliases: { some: { code: { equals: sku, mode: 'insensitive' } } } },
@@ -159,8 +171,8 @@ export class ProductsService {
     });
     if (variant) return this.lookup(variant.product, variant.id);
 
-    const product = await this.prisma.product.findUnique({
-      where: { sku },
+    const product = await this.prisma.product.findFirst({
+      where: { sku, ...hiddenFilter },
       include: productInclude,
     });
     if (!product) {
@@ -170,12 +182,13 @@ export class ProductsService {
   }
 
   async create(
-    dto: CreateProductDto,
+    dto: Omit<CreateProductDto, 'brandId'> & { brandId?: string },
     options: { brandId?: string } = {},
   ): Promise<ProductDto> {
     const brandId = options.brandId ?? dto.brandId;
     if (!brandId) throw new BadRequestException('brandId is required');
     if (!options.brandId) await this.requireBrand(brandId);
+    this.requireCertifier(dto.sustainabilityInfo);
     const drafts = draftVariants(this.variantInputs(dto));
 
     try {
@@ -230,6 +243,7 @@ export class ProductsService {
       throw new BadRequestException("A product can't move to another brand");
     }
 
+    this.requireCertifier(dto.sustainabilityInfo);
     const drafts = this.updatedVariants(dto, current);
     const info = dto.sustainabilityInfo
       ? sustainabilityData(dto.sustainabilityInfo)
@@ -300,7 +314,9 @@ export class ProductsService {
   }
 
   /** `variants`, or the one-variant shortcut of top-level gtin + sku. */
-  private variantInputs(dto: CreateProductDto): VariantInputLike[] {
+  private variantInputs(
+    dto: Pick<CreateProductDto, 'variants' | 'gtin' | 'sku'>,
+  ): VariantInputLike[] {
     if (dto.variants?.length) {
       if (dto.gtin || dto.sku) {
         throw new BadRequestException(
@@ -409,6 +425,26 @@ export class ProductsService {
       } else {
         await tx.productVariant.create({ data: { ...data, productId } });
       }
+    }
+  }
+
+  /** Hides or shows a product everywhere shoppers look (admins only). */
+  async setHidden(id: string, hidden: boolean): Promise<ProductDto> {
+    await this.findById(id);
+    const product = await this.prisma.product.update({
+      where: { id },
+      data: { hidden },
+      include: productInclude,
+    });
+    return presentProduct(product);
+  }
+
+  /** "Verified" figures always name who verified them. */
+  private requireCertifier(info?: SustainabilityInput) {
+    if (info?.verified && !info.certifierName?.trim()) {
+      throw new BadRequestException(
+        'Name the certifier (certifierName) for verified figures',
+      );
     }
   }
 

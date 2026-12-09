@@ -25,6 +25,11 @@ export class SustainabilityInfoDto {
 
   @ApiPropertyOptional({ example: 'Global Recycled Standard' })
   certifierName?: string;
+
+  @ApiProperty({
+    description: "True when the brand uploaded the certifier's certificate",
+  })
+  hasCertificate!: boolean;
 }
 
 export class SkuAliasDto {
@@ -66,6 +71,11 @@ export class ProductDto {
   category?: ProductCategory;
   @ApiPropertyOptional({ example: 'TT-TEE-01' }) styleCode?: string;
   @ApiProperty({ type: () => BrandDto }) brand!: BrandDto;
+  @ApiProperty({
+    description:
+      'Hidden by a STAKA admin: scans and search no longer find it; existing cards stay',
+  })
+  hidden!: boolean;
   @ApiProperty({
     type: () => [ProductVariantDto],
     description: 'All sizes/colours, primary first',

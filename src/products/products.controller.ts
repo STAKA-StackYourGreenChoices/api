@@ -1,68 +1,52 @@
 import {
-  BadRequestException,
-  Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Header,
-  HttpCode,
-  HttpStatus,
   Param,
-  ParseBoolPipe,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
-  UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBadRequestResponse,
-  ApiBody,
-  ApiConflictResponse,
-  ApiConsumes,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiProduces,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { Role } from '../../generated/prisma';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { isAdmin, type RequestUser } from '../auth/request-user';
 import {
   ProductDto,
   ProductLookupDto,
   ProductPageDto,
 } from './dto/product.dto';
-import {
-  CreateProductDto,
-  ProductQueryDto,
-  UpdateProductDto,
-} from './dto/product-input.dto';
-import {
-  IMPORT_TEMPLATE,
-  ImportReportDto,
-  ProductImportService,
-} from './product-import.service';
+import { ProductQueryDto } from './dto/product-input.dto';
+import { IMPORT_TEMPLATE } from './product-import.service';
 import { ProductsService } from './products.service';
 
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const BRANDS_OWN_CATALOG =
+  'Brands manage their own catalog now: use /brand/{brandId}/products. Admins can hide a product with POST /admin/products/{id}/hide.';
 
 @ApiTags('Products')
 @Controller('products')
 export class ProductsController {
-  constructor(
-    private readonly products: ProductsService,
-    private readonly importer: ProductImportService,
-  ) {}
+  constructor(private readonly products: ProductsService) {}
 
   @Get()
-  @ApiOkResponse({ type: ProductPageDto })
-  findAll(@Query() query: ProductQueryDto) {
-    return this.products.findAll(query);
+  @ApiOkResponse({
+    type: ProductPageDto,
+    description: 'Hidden products are listed for admins only',
+  })
+  findAll(@Query() query: ProductQueryDto, @CurrentUser() user: RequestUser) {
+    return this.products.findAll(query, isAdmin(user) ? {} : { hidden: false });
   }
 
   @Get('gtin/:gtin')
@@ -73,8 +57,8 @@ export class ProductsController {
   })
   @ApiBadRequestResponse({ description: 'Not a valid GTIN' })
   @ApiNotFoundResponse({ description: 'No product found for this GTIN' })
-  findByGtin(@Param('gtin') gtin: string) {
-    return this.products.findByGtin(gtin);
+  findByGtin(@Param('gtin') gtin: string, @CurrentUser() user: RequestUser) {
+    return this.products.findByGtin(gtin, { includeHidden: isAdmin(user) });
   }
 
   @Get('sku/:sku')
@@ -83,8 +67,8 @@ export class ProductsController {
     description: "Matches any variant SKU or another shop's code for it",
   })
   @ApiNotFoundResponse({ description: 'No product found for this SKU' })
-  findBySku(@Param('sku') sku: string) {
-    return this.products.findBySku(sku);
+  findBySku(@Param('sku') sku: string, @CurrentUser() user: RequestUser) {
+    return this.products.findBySku(sku, { includeHidden: isAdmin(user) });
   }
 
   @Get('import/template')
@@ -95,92 +79,50 @@ export class ProductsController {
     'attachment; filename="staka-products-template.csv"',
   )
   @ApiProduces('text/csv')
-  @ApiOkResponse({ description: 'CSV header plus one example row' })
+  @ApiOkResponse({ description: 'CSV header plus example rows' })
   importTemplate() {
     return IMPORT_TEMPLATE;
   }
 
   @Post('import')
   @Roles(Role.ADMIN)
-  @HttpCode(HttpStatus.OK)
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: MAX_IMPORT_BYTES, files: 1 },
-    }),
-  )
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['file'],
-      properties: { file: { type: 'string', format: 'binary' } },
-    },
-  })
-  @ApiQuery({
-    name: 'dryRun',
-    required: false,
-    type: Boolean,
-    description: 'Validate and report without saving',
-  })
-  @ApiOkResponse({ type: ImportReportDto })
-  @ApiBadRequestResponse({
-    description: 'Missing, oversized or unreadable CSV',
-  })
-  importCsv(
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @Query('dryRun', new ParseBoolPipe({ optional: true })) dryRun = false,
-  ) {
-    if (!file)
-      throw new BadRequestException('Attach a CSV file in the "file" field');
-    if (!/\.csv$/i.test(file.originalname)) {
-      throw new BadRequestException('Only .csv files can be imported');
-    }
-    return this.importer.import(file.buffer, dryRun);
+  @ApiOperation({ deprecated: true, summary: 'Retired: brands import' })
+  @ApiForbiddenResponse({ description: BRANDS_OWN_CATALOG })
+  importCsv(): never {
+    throw new ForbiddenException(BRANDS_OWN_CATALOG);
   }
 
   @Get(':id')
   @ApiOkResponse({ type: ProductDto })
   @ApiNotFoundResponse()
-  findById(@Param('id', ParseUUIDPipe) id: string) {
-    return this.products.findById(id);
+  findById(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.products.findById(id, isAdmin(user) ? {} : { hidden: false });
   }
 
   @Post()
   @Roles(Role.ADMIN)
-  @ApiCreatedResponse({ type: ProductDto })
-  @ApiBadRequestResponse({
-    description: 'Invalid GTIN, unknown brand, or a code repeated in the list',
-  })
-  @ApiConflictResponse({
-    description:
-      'A GTIN, SKU or shop code belongs to another product. The body names it in `code` and the row in `field`.',
-  })
-  create(@Body() dto: CreateProductDto) {
-    return this.products.create(dto);
+  @ApiOperation({ deprecated: true, summary: 'Retired: brands create' })
+  @ApiForbiddenResponse({ description: BRANDS_OWN_CATALOG })
+  create(): never {
+    throw new ForbiddenException(BRANDS_OWN_CATALOG);
   }
 
   @Patch(':id')
   @Roles(Role.ADMIN)
-  @ApiOkResponse({ type: ProductDto })
-  @ApiNotFoundResponse()
-  @ApiConflictResponse({
-    description:
-      'A code belongs to another product (named in `code`/`field`), or a removed variant has been scanned',
-  })
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateProductDto,
-  ) {
-    return this.products.update(id, dto);
+  @ApiOperation({ deprecated: true, summary: 'Retired: brands edit' })
+  @ApiForbiddenResponse({ description: BRANDS_OWN_CATALOG })
+  update(): never {
+    throw new ForbiddenException(BRANDS_OWN_CATALOG);
   }
 
   @Delete(':id')
   @Roles(Role.ADMIN)
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse()
-  @ApiNotFoundResponse()
-  @ApiConflictResponse({ description: 'Users hold cards for this product' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.products.remove(id);
+  @ApiOperation({ deprecated: true, summary: 'Retired: brands delete' })
+  @ApiForbiddenResponse({ description: BRANDS_OWN_CATALOG })
+  remove(): never {
+    throw new ForbiddenException(BRANDS_OWN_CATALOG);
   }
 }

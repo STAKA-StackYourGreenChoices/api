@@ -978,7 +978,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Hidden products are listed for admins only",
             "content": {
               "application/json": {
                 "schema": {
@@ -993,36 +993,15 @@
         ]
       },
       "post": {
+        "deprecated": true,
         "operationId": "ProductsController_create",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateProductDto"
-              }
-            }
-          }
-        },
         "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProductDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid GTIN, unknown brand, or a code repeated in the list"
-          },
-          "409": {
-            "description": "A GTIN, SKU or shop code belongs to another product. The body names it in `code` and the row in `field`."
+          "403": {
+            "description": "Brands manage their own catalog now: use /brand/{brandId}/products. Admins can hide a product with POST /admin/products/{id}/hide."
           }
         },
+        "summary": "Retired: brands create",
         "tags": [
           "Products"
         ]
@@ -1103,7 +1082,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "CSV header plus one example row"
+            "description": "CSV header plus example rows"
           }
         },
         "tags": [
@@ -1113,52 +1092,15 @@
     },
     "/products/import": {
       "post": {
+        "deprecated": true,
         "operationId": "ProductsController_importCsv",
-        "parameters": [
-          {
-            "name": "dryRun",
-            "required": false,
-            "in": "query",
-            "description": "Validate and report without saving",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "file"
-                ],
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            }
-          }
-        },
+        "parameters": [],
         "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportReportDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Missing, oversized or unreadable CSV"
+          "403": {
+            "description": "Brands manage their own catalog now: use /brand/{brandId}/products. Admins can hide a product with POST /admin/products/{id}/hide."
           }
         },
+        "summary": "Retired: brands import",
         "tags": [
           "Products"
         ]
@@ -1197,7 +1139,251 @@
         ]
       },
       "patch": {
+        "deprecated": true,
         "operationId": "ProductsController_update",
+        "parameters": [],
+        "responses": {
+          "403": {
+            "description": "Brands manage their own catalog now: use /brand/{brandId}/products. Admins can hide a product with POST /admin/products/{id}/hide."
+          }
+        },
+        "summary": "Retired: brands edit",
+        "tags": [
+          "Products"
+        ]
+      },
+      "delete": {
+        "deprecated": true,
+        "operationId": "ProductsController_remove",
+        "parameters": [],
+        "responses": {
+          "403": {
+            "description": "Brands manage their own catalog now: use /brand/{brandId}/products. Admins can hide a product with POST /admin/products/{id}/hide."
+          }
+        },
+        "summary": "Retired: brands delete",
+        "tags": [
+          "Products"
+        ]
+      }
+    },
+    "/brand/{brandId}/products": {
+      "get": {
+        "operationId": "BrandProductsController_list",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Matches name, style code, any variant SKU or GTIN, or brand name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ProductCategory"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      },
+      "post": {
+        "operationId": "BrandProductsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandProductInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          },
+          "409": {
+            "description": "A GTIN, SKU or shop code belongs to another product (named in `code`/`field`)"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/products/import/template": {
+      "get": {
+        "operationId": "BrandProductsController_importTemplate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "CSV header plus example rows"
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/products/import": {
+      "post": {
+        "operationId": "BrandProductsController_importCsv",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "required": false,
+            "in": "query",
+            "description": "Validate and report without saving",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Every row's brandName must be this brand's name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReportDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/products/{id}": {
+      "get": {
+        "operationId": "BrandProductsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      },
+      "patch": {
+        "operationId": "BrandProductsController_update",
         "parameters": [
           {
             "name": "id",
@@ -1213,7 +1399,273 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateProductDto"
+                "$ref": "#/components/schemas/UpdateBrandProductDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          },
+          "409": {
+            "description": "A code belongs to another product, or a removed variant has been scanned"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      },
+      "delete": {
+        "operationId": "BrandProductsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          },
+          "409": {
+            "description": "Shoppers hold cards for this product"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/products/{id}/certificate": {
+      "post": {
+        "operationId": "BrandProductsController_uploadCertificate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored privately; replaces any earlier certificate"
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          },
+          "409": {
+            "description": "Figures are not marked verified"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      },
+      "get": {
+        "operationId": "BrandProductsController_certificate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A 5-minute signed link to the certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedLinkDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/products/{id}/variants/{variantId}/aliases": {
+      "post": {
+        "operationId": "BrandProductsController_addAlias",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuAliasDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          },
+          "409": {
+            "description": "The code is a SKU or shop code of another product"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/products/{id}/variants/{variantId}/aliases/{aliasId}": {
+      "delete": {
+        "operationId": "BrandProductsController_removeAlias",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "aliasId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/admin/products/{id}/hide": {
+      "post": {
+        "operationId": "AdminProductsController_hide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideProductDto"
               }
             }
           }
@@ -1231,17 +1683,16 @@
           },
           "404": {
             "description": ""
-          },
-          "409": {
-            "description": "A code belongs to another product (named in `code`/`field`), or a removed variant has been scanned"
           }
         },
         "tags": [
-          "Products"
+          "admin"
         ]
-      },
-      "delete": {
-        "operationId": "ProductsController_remove",
+      }
+    },
+    "/admin/products/{id}/unhide": {
+      "post": {
+        "operationId": "AdminProductsController_unhide",
         "parameters": [
           {
             "name": "id",
@@ -1253,18 +1704,55 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
           },
           "404": {
             "description": ""
-          },
-          "409": {
-            "description": "Users hold cards for this product"
           }
         },
         "tags": [
-          "Products"
+          "admin"
+        ]
+      }
+    },
+    "/admin/products/{id}/certificate": {
+      "get": {
+        "operationId": "AdminProductsController_certificate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedLinkDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No certificate uploaded"
+          }
+        },
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -1546,7 +2034,7 @@
         },
         "responses": {
           "200": {
-            "description": "Receipt waiting for review",
+            "description": "Receipt waiting for the brand to review",
             "content": {
               "application/json": {
                 "schema": {
@@ -1562,6 +2050,50 @@
             "description": "Already verified, or a receipt is under review"
           }
         },
+        "tags": [
+          "ownership"
+        ]
+      }
+    },
+    "/digital-cards/{cardId}/ownership/dispute": {
+      "post": {
+        "operationId": "CardOwnershipController_dispute",
+        "parameters": [
+          {
+            "name": "cardId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnershipDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The latest claim isn't a brand rejection, or it was already disputed"
+          }
+        },
+        "summary": "Ask STAKA to look again at the brand's rejection",
         "tags": [
           "ownership"
         ]
@@ -1583,6 +2115,16 @@
                 "APPROVED",
                 "REJECTED"
               ]
+            }
+          },
+          {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "description": "Admins: one brand only",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -1716,7 +2258,100 @@
     },
     "/claims/{id}/approve": {
       "post": {
+        "deprecated": true,
         "operationId": "ClaimsController_approve",
+        "parameters": [],
+        "responses": {
+          "403": {
+            "description": "Brands review claims now: POST /brand/{brandId}/claims/{id}/approve|reject. STAKA admins use POST /admin/claims/{id}/override."
+          }
+        },
+        "summary": "Retired",
+        "tags": [
+          "ownership"
+        ]
+      }
+    },
+    "/claims/{id}/reject": {
+      "post": {
+        "deprecated": true,
+        "operationId": "ClaimsController_reject",
+        "parameters": [],
+        "responses": {
+          "403": {
+            "description": "Brands review claims now: POST /brand/{brandId}/claims/{id}/approve|reject. STAKA admins use POST /admin/claims/{id}/override."
+          }
+        },
+        "summary": "Retired",
+        "tags": [
+          "ownership"
+        ]
+      }
+    },
+    "/brand/{brandId}/claims": {
+      "get": {
+        "operationId": "BrandClaimsController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Leave out for every claim, pending first",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand, or not its claim"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/claims/{id}": {
+      "get": {
+        "operationId": "BrandClaimsController_detail",
         "parameters": [
           {
             "name": "id",
@@ -1738,18 +2373,125 @@
               }
             }
           },
-          "409": {
-            "description": "Already reviewed"
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand, or not its claim"
           }
         },
         "tags": [
-          "ownership"
+          "brand portal"
         ]
       }
     },
-    "/claims/{id}/reject": {
+    "/brand/{brandId}/claims/{id}/receipt": {
+      "get": {
+        "operationId": "BrandClaimsController_receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The receipt image or PDF"
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand, or not its claim"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/claims/{id}/receipt/link": {
+      "get": {
+        "operationId": "BrandClaimsController_receiptLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedLinkDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand, or not its claim"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/claims/{id}/approve": {
       "post": {
-        "operationId": "ClaimsController_reject",
+        "operationId": "BrandClaimsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDetailDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand, or not its claim"
+          },
+          "409": {
+            "description": "Already decided"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/claims/{id}/reject": {
+      "post": {
+        "operationId": "BrandClaimsController_reject",
         "parameters": [
           {
             "name": "id",
@@ -1781,12 +2523,378 @@
               }
             }
           },
+          "403": {
+            "description": "Brand is pending, rejected or suspended"
+          },
+          "404": {
+            "description": "Not a member of this brand, or not its claim"
+          },
           "409": {
-            "description": "Already reviewed"
+            "description": "Already decided"
           }
         },
         "tags": [
-          "ownership"
+          "brand portal"
+        ]
+      }
+    },
+    "/admin/claims/{id}/override": {
+      "post": {
+        "operationId": "AdminClaimsController_override",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sets the outcome of any claim. Approving verifies the piece; rejecting an approved claim un-verifies it and stops its public link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "The claim already has that outcome"
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/disputes": {
+      "get": {
+        "operationId": "AdminClaimsController_disputes",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ClaimDisputeStatus"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Open ones oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePageDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/disputes/{id}": {
+      "get": {
+        "operationId": "AdminClaimsController_dispute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/disputes/{id}/resolve": {
+      "post": {
+        "operationId": "AdminClaimsController_resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "Already resolved"
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/me/devices": {
+      "post": {
+        "operationId": "NotificationsController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      },
+      "get": {
+        "operationId": "NotificationsController_devices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/me/devices/{id}": {
+      "delete": {
+        "operationId": "NotificationsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/me/notifications": {
+      "get": {
+        "operationId": "NotificationsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/me/notifications/read-all": {
+      "post": {
+        "operationId": "NotificationsController_readAll",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/me/notifications/{id}/read": {
+      "patch": {
+        "operationId": "NotificationsController_read",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/me/notification-settings": {
+      "get": {
+        "operationId": "NotificationsController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      },
+      "patch": {
+        "operationId": "NotificationsController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -3286,192 +4394,6 @@
         ]
       }
     },
-    "/me/devices": {
-      "post": {
-        "operationId": "NotificationsController_register",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeviceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      },
-      "get": {
-        "operationId": "NotificationsController_devices",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/me/devices/{id}": {
-      "delete": {
-        "operationId": "NotificationsController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/me/notifications": {
-      "get": {
-        "operationId": "NotificationsController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/me/notifications/read-all": {
-      "post": {
-        "operationId": "NotificationsController_readAll",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/me/notifications/{id}/read": {
-      "patch": {
-        "operationId": "NotificationsController_read",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/me/notification-settings": {
-      "get": {
-        "operationId": "NotificationsController_settings",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      },
-      "patch": {
-        "operationId": "NotificationsController_update",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NotificationSettingsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
     "/me/points": {
       "get": {
         "operationId": "PointsController_history",
@@ -3983,12 +4905,17 @@
           "certifierName": {
             "type": "string",
             "example": "Global Recycled Standard"
+          },
+          "hasCertificate": {
+            "type": "boolean",
+            "description": "True when the brand uploaded the certifier's certificate"
           }
         },
         "required": [
           "carbonScoreGrams",
           "recyclabilityPercent",
-          "verified"
+          "verified",
+          "hasCertificate"
         ]
       },
       "ProductDto": {
@@ -4028,6 +4955,10 @@
           "brand": {
             "$ref": "#/components/schemas/BrandDto"
           },
+          "hidden": {
+            "type": "boolean",
+            "description": "Hidden by a STAKA admin: scans and search no longer find it; existing cards stay"
+          },
           "variants": {
             "description": "All sizes/colours, primary first",
             "type": "array",
@@ -4053,6 +4984,7 @@
           "sku",
           "name",
           "brand",
+          "hidden",
           "variants",
           "createdAt",
           "updatedAt"
@@ -4121,6 +5053,10 @@
           "brand": {
             "$ref": "#/components/schemas/BrandDto"
           },
+          "hidden": {
+            "type": "boolean",
+            "description": "Hidden by a STAKA admin: scans and search no longer find it; existing cards stay"
+          },
           "variants": {
             "description": "All sizes/colours, primary first",
             "type": "array",
@@ -4154,6 +5090,7 @@
           "sku",
           "name",
           "brand",
+          "hidden",
           "variants",
           "createdAt",
           "updatedAt"
@@ -4382,7 +5319,7 @@
           "verified"
         ]
       },
-      "CreateProductDto": {
+      "BrandProductInputDto": {
         "type": "object",
         "properties": {
           "gtin": {
@@ -4427,21 +5364,16 @@
           "imageUrl": {
             "type": "string",
             "example": "https://example.com/tee.jpg"
-          },
-          "brandId": {
-            "type": "string",
-            "format": "uuid"
           },
           "sustainabilityInfo": {
             "$ref": "#/components/schemas/SustainabilityInput"
           }
         },
         "required": [
-          "name",
-          "brandId"
+          "name"
         ]
       },
-      "UpdateProductDto": {
+      "UpdateBrandProductDto": {
         "type": "object",
         "properties": {
           "gtin": {
@@ -4487,12 +5419,54 @@
             "type": "string",
             "example": "https://example.com/tee.jpg"
           },
-          "brandId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "sustainabilityInfo": {
             "$ref": "#/components/schemas/SustainabilityInput"
+          }
+        }
+      },
+      "SignedLinkDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Open this URL directly; it needs no token and stops working at expiresAt"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ]
+      },
+      "AliasInputDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "MYN-889911",
+            "maxLength": 64
+          },
+          "source": {
+            "type": "string",
+            "example": "Myntra",
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "HideProductDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Misleading sustainability claims",
+            "maxLength": 500,
+            "description": "Kept in the audit log"
           }
         }
       },
@@ -4522,6 +5496,60 @@
         "required": [
           "id",
           "name"
+        ]
+      },
+      "ClaimDecidedBy": {
+        "type": "string",
+        "enum": [
+          "SYSTEM",
+          "BRAND",
+          "ADMIN"
+        ],
+        "description": "Who made the latest decision: SYSTEM (order match), BRAND, or ADMIN (STAKA)"
+      },
+      "ClaimDisputeStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "UPHELD",
+          "OVERTURNED"
+        ]
+      },
+      "ClaimDisputeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDisputeStatus"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The shopper's message"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolutionNote": {
+            "type": "string",
+            "description": "STAKA's note when resolved"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "message",
+          "createdAt"
         ]
       },
       "OwnershipDto": {
@@ -4561,12 +5589,38 @@
           },
           "receiptAttemptsLeft": {
             "type": "number"
+          },
+          "brandName": {
+            "type": "string",
+            "example": "Terra Threads",
+            "description": "The brand that checks receipts for this piece"
+          },
+          "decidedBy": {
+            "description": "Who made the latest decision: SYSTEM (order match), BRAND, or ADMIN (STAKA)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDecidedBy"
+              }
+            ]
+          },
+          "dispute": {
+            "description": "The request to STAKA about the latest rejection, if any",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDisputeDto"
+              }
+            ]
+          },
+          "canDispute": {
+            "type": "boolean",
+            "description": "True when the brand rejected the latest receipt and the shopper hasn't asked STAKA to look again yet"
           }
         },
         "required": [
           "status",
           "receiptAttemptsUsed",
-          "receiptAttemptsLeft"
+          "receiptAttemptsLeft",
+          "canDispute"
         ]
       },
       "ShareLinkDto": {
@@ -4648,6 +5702,20 @@
           "showInWardrobe"
         ]
       },
+      "DisputeInputDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "The receipt shows the tee on line 3, under its shop code.",
+            "minLength": 10,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
       "ClaimUserDto": {
         "type": "object",
         "properties": {
@@ -4659,13 +5727,12 @@
           },
           "email": {
             "type": "string",
-            "nullable": true
+            "description": "Shown to STAKA admins only, never to brands"
           }
         },
         "required": [
           "id",
-          "name",
-          "email"
+          "name"
         ]
       },
       "ClaimProductDto": {
@@ -4688,6 +5755,15 @@
           },
           "imageUrl": {
             "type": "string"
+          },
+          "size": {
+            "type": "string",
+            "example": "M",
+            "description": "Size on the shopper's card"
+          },
+          "colour": {
+            "type": "string",
+            "example": "Forest green"
           }
         },
         "required": [
@@ -4753,6 +5829,20 @@
           },
           "product": {
             "$ref": "#/components/schemas/ClaimProductDto"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decidedBy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDecidedBy"
+              }
+            ]
+          },
+          "dispute": {
+            "$ref": "#/components/schemas/ClaimDisputeDto"
           }
         },
         "required": [
@@ -4847,6 +5937,20 @@
           "product": {
             "$ref": "#/components/schemas/ClaimProductDto"
           },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decidedBy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDecidedBy"
+              }
+            ]
+          },
+          "dispute": {
+            "$ref": "#/components/schemas/ClaimDisputeDto"
+          },
           "history": {
             "description": "All of this shopper's claims for this product, oldest first",
             "type": "array",
@@ -4866,23 +5970,6 @@
           "history"
         ]
       },
-      "SignedLinkDto": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "description": "Open this URL directly; it needs no token and stops working at expiresAt"
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "expiresAt"
-        ]
-      },
       "RejectClaimDto": {
         "type": "object",
         "properties": {
@@ -4895,6 +5982,173 @@
         "required": [
           "reason"
         ]
+      },
+      "ClaimDecision": {
+        "type": "string",
+        "enum": [
+          "APPROVE",
+          "REJECT"
+        ]
+      },
+      "OverrideClaimDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDecision"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Why STAKA overrules. On REJECT it is shown to the shopper; always kept in the audit log."
+          }
+        },
+        "required": [
+          "decision",
+          "reason"
+        ]
+      },
+      "DisputeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDisputeStatus"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The shopper's message"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolutionNote": {
+            "type": "string",
+            "description": "STAKA's note when resolved"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolvedByName": {
+            "type": "string"
+          },
+          "claim": {
+            "description": "The rejected claim, with the brand reason",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "message",
+          "createdAt",
+          "claim"
+        ]
+      },
+      "DisputePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisputeDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "DisputeOutcome": {
+        "type": "string",
+        "enum": [
+          "UPHOLD",
+          "OVERTURN"
+        ]
+      },
+      "ResolveDisputeDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeOutcome"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Shown to the shopper and the brand"
+          }
+        },
+        "required": [
+          "outcome",
+          "note"
+        ]
+      },
+      "DeviceDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android",
+              "ios",
+              "web"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ]
+      },
+      "NotificationSettingsDto": {
+        "type": "object",
+        "properties": {
+          "push": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "boolean"
+          },
+          "brandClaims": {
+            "type": "boolean"
+          }
+        }
       },
       "PublicTagDto": {
         "type": "object",
@@ -5662,40 +6916,6 @@
         "required": [
           "slug"
         ]
-      },
-      "DeviceDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string"
-          },
-          "platform": {
-            "type": "string",
-            "enum": [
-              "android",
-              "ios",
-              "web"
-            ]
-          }
-        },
-        "required": [
-          "token",
-          "platform"
-        ]
-      },
-      "NotificationSettingsDto": {
-        "type": "object",
-        "properties": {
-          "push": {
-            "type": "boolean"
-          },
-          "email": {
-            "type": "boolean"
-          },
-          "brandClaims": {
-            "type": "boolean"
-          }
-        }
       },
       "RewardRuleDto": {
         "type": "object",

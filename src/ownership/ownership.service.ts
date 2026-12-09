@@ -1,79 +1,64 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
+  ClaimDecidedBy,
   ClaimMethod,
   ClaimStatus,
   OrderStatus,
-  Prisma,
 } from '../../generated/prisma';
+import { AuditService } from '../audit/audit.service';
 import { isAdmin, RequestUser } from '../auth/request-user';
-import { PrismaService } from '../prisma/prisma.service';
 import { PointsService } from '../points/points.service';
-import {
-  ClaimDetailDto,
-  ClaimDto,
-  ClaimPageDto,
-  ClaimQueryDto,
-  OwnershipDto,
-} from './dto/ownership.dto';
+import { PrismaService } from '../prisma/prisma.service';
+import { OwnershipDto } from './dto/ownership.dto';
 import { MAX_RECEIPT_ATTEMPTS, summarizeOwnership } from './ownership-summary';
 import { ReceiptStorageService } from './receipt-storage.service';
 
-const claimInclude = {
-  user: { select: { id: true, name: true, email: true } },
-  product: {
-    select: {
-      id: true,
-      name: true,
-      gtin: true,
-      sku: true,
-      imageUrl: true,
-      brand: { select: { name: true } },
-    },
-  },
-  reviewedBy: { select: { name: true } },
-} satisfies Prisma.OwnershipClaimInclude;
+/** Who may open a claim's receipt. */
+export type ReceiptAccess =
+  { kind: 'requester'; user: RequestUser } | { kind: 'brand'; brandId: string };
 
-type ClaimRow = Prisma.OwnershipClaimGetPayload<{
-  include: typeof claimInclude;
-}>;
+export const claimFactsSelect = {
+  method: true,
+  status: true,
+  rejectionReason: true,
+  reviewedAt: true,
+  createdAt: true,
+  decidedBy: true,
+  dispute: true,
+} as const;
 
+/** The shopper's side of proving ownership. Reviews live in ClaimReviewService. */
 @Injectable()
 export class OwnershipService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receipts: ReceiptStorageService,
     private readonly points: PointsService,
+    private readonly audit: AuditService,
   ) {}
-
-  /* ---------- Shopper side ---------- */
 
   async ownershipForCard(
     cardId: string,
     user: RequestUser,
   ): Promise<OwnershipDto> {
     const card = await this.ownCard(cardId, user);
-    return this.summary(card.userId, card.productId, card.ownershipVerifiedAt);
+    return this.summary(card, card.ownershipVerifiedAt);
   }
 
   /**
    * Verifies instantly when one of the shopper's own PAID orders contains any
-   * of the product's codes: a variant SKU or another shop's code for one. A miss creates no claim and uses up no receipt attempts.
+   * of the product's codes: a variant SKU or another shop's code for one.
+   * A miss creates no claim and uses up no receipt attempts.
    */
   async claimByOrder(cardId: string, user: RequestUser): Promise<OwnershipDto> {
     const card = await this.ownCard(cardId, user);
     if (card.ownershipVerifiedAt) {
-      await this.points.pieceVerified(card.userId, card.productId);
-      return this.summary(
-        card.userId,
-        card.productId,
-        card.ownershipVerifiedAt,
-      );
+      return this.summary(card, card.ownershipVerifiedAt);
     }
 
     const codes = await this.orderCodes(card.productId, card.product.sku);
@@ -98,10 +83,10 @@ export class OwnershipService {
         data: {
           userId: card.userId,
           productId: card.productId,
-          method: ClaimMethod.ORDER_MATCH,
           brandId: card.product.brandId,
-          decidedBy: 'SYSTEM',
+          method: ClaimMethod.ORDER_MATCH,
           status: ClaimStatus.APPROVED,
+          decidedBy: ClaimDecidedBy.SYSTEM,
           orderId: order.id,
           reviewedAt: now,
         },
@@ -115,7 +100,7 @@ export class OwnershipService {
         },
         data: {
           status: ClaimStatus.REJECTED,
-          decidedBy: 'SYSTEM',
+          decidedBy: ClaimDecidedBy.SYSTEM,
           rejectionReason: 'Not needed: verified by a matching order',
           reviewedAt: now,
         },
@@ -126,12 +111,13 @@ export class OwnershipService {
       });
     });
     await this.points.pieceVerified(card.userId, card.productId);
-    return this.summary(card.userId, card.productId, now);
+    return this.summary(card, now);
   }
 
   /**
-   * Stores a receipt for an admin to review. One may be under review at a
-   * time, and a shopper gets MAX_RECEIPT_ATTEMPTS uploads per product in total.
+   * Stores a receipt for the brand to review. One may be under review at a
+   * time, and a shopper gets MAX_RECEIPT_ATTEMPTS uploads per product in
+   * total. While the brand has no active team the claim simply waits.
    */
   async claimByReceipt(
     cardId: string,
@@ -181,16 +167,18 @@ export class OwnershipService {
           );
         }
 
-        await tx.ownershipClaim.create({
+        const claim = await tx.ownershipClaim.create({
           data: {
             userId: card.userId,
             productId: card.productId,
-            method: ClaimMethod.RECEIPT,
             brandId: card.product.brandId,
+            method: ClaimMethod.RECEIPT,
             receiptPath: stored.path,
             receiptMimeType: stored.mimeType,
           },
+          select: { id: true },
         });
+        return claim.id;
       });
     } catch (error) {
       try {
@@ -203,22 +191,59 @@ export class OwnershipService {
       throw error;
     }
 
-    return this.summary(card.userId, card.productId, null);
+    // Brand teams hear about new claims from the hourly batch in NotificationsService.
+    return this.summary(card, null);
   }
 
-  /** The receipt file, for its uploader or an admin. */
-  async receiptFile(claimId: string, requester: RequestUser) {
-    const claim = await this.prisma.ownershipClaim.findUnique({
-      where: { id: claimId },
-      select: { userId: true, receiptPath: true, receiptMimeType: true },
+  /**
+   * Asks STAKA to look again at the brand's latest rejection. Allowed once
+   * per rejected claim, and only for a brand's decision.
+   */
+  async dispute(
+    cardId: string,
+    user: RequestUser,
+    message: string,
+  ): Promise<OwnershipDto> {
+    const card = await this.ownCard(cardId, user);
+    const latest = await this.prisma.ownershipClaim.findFirst({
+      where: { userId: card.userId, productId: card.productId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, status: true, decidedBy: true, dispute: true },
     });
     if (
-      !claim ||
-      !claim.receiptPath ||
-      (claim.userId !== requester.id && !isAdmin(requester))
+      !latest ||
+      latest.status !== ClaimStatus.REJECTED ||
+      latest.decidedBy !== ClaimDecidedBy.BRAND
     ) {
-      throw new NotFoundException('Receipt not found');
+      throw new ConflictException(
+        "Only a brand's rejection of your latest receipt can be sent to STAKA",
+      );
     }
+    if (latest.dispute) {
+      throw new ConflictException('You already asked STAKA to look at this');
+    }
+
+    const dispute = await this.prisma.claimDispute.create({
+      data: {
+        claimId: latest.id,
+        userId: card.userId,
+        reason: message.trim(),
+      },
+    });
+    await this.audit.record({
+      actorId: user.id,
+      action: 'claim.dispute',
+      entityType: 'ClaimDispute',
+      entityId: dispute.id,
+      brandId: card.product.brandId,
+      metadata: { claimId: latest.id },
+    });
+    return this.summary(card, card.ownershipVerifiedAt);
+  }
+
+  /** The receipt file, for its uploader, an admin, or the claim's brand. */
+  async receiptFile(claimId: string, access: ReceiptAccess) {
+    const claim = await this.receiptClaim(claimId, access);
     const file = await this.receipts.open(claim.receiptPath);
     return {
       ...file,
@@ -226,140 +251,33 @@ export class OwnershipService {
     };
   }
 
-  /** A short-lived signed link to the receipt, for its uploader or an admin. */
-  async receiptLink(claimId: string, requester: RequestUser) {
-    const claim = await this.prisma.ownershipClaim.findUnique({
-      where: { id: claimId },
-      select: { userId: true, receiptPath: true, receiptMimeType: true },
-    });
-    if (
-      !claim ||
-      !claim.receiptPath ||
-      (claim.userId !== requester.id && !isAdmin(requester))
-    ) {
-      throw new NotFoundException('Receipt not found');
-    }
+  /** A short-lived signed link to the receipt, with the same access rules. */
+  async receiptLink(claimId: string, access: ReceiptAccess) {
+    const claim = await this.receiptClaim(claimId, access);
     return this.receipts.link(
       claim.receiptPath,
       claim.receiptMimeType ?? 'application/octet-stream',
     );
   }
 
-  /* ---------- Admin review ---------- */
-
-  async list(query: ClaimQueryDto): Promise<ClaimPageDto> {
-    const where: Prisma.OwnershipClaimWhereInput = { status: query.status };
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.ownershipClaim.findMany({
-        where,
-        include: claimInclude,
-        // Oldest first for the queue; newest first for finished reviews.
-        orderBy: {
-          createdAt: query.status === ClaimStatus.PENDING ? 'asc' : 'desc',
-        },
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-      }),
-      this.prisma.ownershipClaim.count({ where }),
-    ]);
-
-    const attempts = await this.receiptAttemptNumbers(rows);
-    return {
-      items: rows.map((row) => this.present(row, attempts.get(row.id))),
-      total,
-      page: query.page,
-      limit: query.limit,
-    };
-  }
-
-  async detail(id: string): Promise<ClaimDetailDto> {
+  private async receiptClaim(claimId: string, access: ReceiptAccess) {
     const claim = await this.prisma.ownershipClaim.findUnique({
-      where: { id },
-      include: claimInclude,
+      where: { id: claimId },
+      select: {
+        userId: true,
+        brandId: true,
+        receiptPath: true,
+        receiptMimeType: true,
+      },
     });
-    if (!claim) throw new NotFoundException(`Claim ${id} not found`);
-
-    const history = await this.prisma.ownershipClaim.findMany({
-      where: { userId: claim.userId, productId: claim.productId },
-      include: claimInclude,
-      orderBy: { createdAt: 'asc' },
-    });
-    const attempts = this.numberReceipts(history);
-    return {
-      ...this.present(claim, attempts.get(claim.id)),
-      history: history.map((row) => this.present(row, attempts.get(row.id))),
-    };
-  }
-
-  async approve(id: string, admin: RequestUser): Promise<ClaimDetailDto> {
-    const now = new Date();
-    const decided = await this.prisma.$transaction(async (tx) => {
-      const claim = await this.decide(tx, id, {
-        status: ClaimStatus.APPROVED,
-        decidedBy: 'ADMIN',
-        reviewedById: admin.id,
-        reviewedAt: now,
-      });
-      await tx.digitalCard.updateMany({
-        where: {
-          userId: claim.userId,
-          productId: claim.productId,
-          ownershipVerifiedAt: null,
-        },
-        data: { ownershipVerifiedAt: now },
-      });
-      return claim;
-    });
-    await this.points.pieceVerified(decided.userId, decided.productId);
-    return this.detail(id);
-  }
-
-  async reject(
-    id: string,
-    admin: RequestUser,
-    reason: string,
-  ): Promise<ClaimDetailDto> {
-    const trimmed = reason.trim();
-    if (trimmed.length < 3) {
-      throw new BadRequestException(
-        'Give the shopper a reason they can act on',
-      );
+    const allowed =
+      access.kind === 'brand'
+        ? claim?.brandId === access.brandId
+        : claim?.userId === access.user.id || isAdmin(access.user);
+    if (!claim || !claim.receiptPath || !allowed) {
+      throw new NotFoundException('Receipt not found');
     }
-    await this.prisma.$transaction((tx) =>
-      this.decide(tx, id, {
-        status: ClaimStatus.REJECTED,
-        decidedBy: 'ADMIN',
-        rejectionReason: trimmed,
-        reviewedById: admin.id,
-        reviewedAt: new Date(),
-      }),
-    );
-    return this.detail(id);
-  }
-
-  /* ---------- Helpers ---------- */
-
-  /** Moves a PENDING claim to its decision exactly once, even if two admins click together. */
-  private async decide(
-    tx: Prisma.TransactionClient,
-    id: string,
-    data: Prisma.OwnershipClaimUncheckedUpdateManyInput,
-  ) {
-    const updated = await tx.ownershipClaim.updateMany({
-      where: { id, status: ClaimStatus.PENDING },
-      data,
-    });
-    const claim = await tx.ownershipClaim.findUnique({
-      where: { id },
-      select: { userId: true, productId: true, status: true },
-    });
-    if (!claim) throw new NotFoundException(`Claim ${id} not found`);
-    if (updated.count === 0) {
-      throw new ConflictException(
-        `This claim was already ${claim.status.toLowerCase()}`,
-      );
-    }
-    return claim;
+    return { ...claim, receiptPath: claim.receiptPath };
   }
 
   /** The signed-in shopper's own card; anyone else's is a 404 so ids can't be probed. */
@@ -371,7 +289,14 @@ export class OwnershipService {
         userId: true,
         productId: true,
         ownershipVerifiedAt: true,
-        product: { select: { sku: true, brandId: true } },
+        product: {
+          select: {
+            sku: true,
+            name: true,
+            brandId: true,
+            brand: { select: { name: true } },
+          },
+        },
       },
     });
     if (!card || card.userId !== user.id) {
@@ -395,85 +320,20 @@ export class OwnershipService {
   }
 
   private async summary(
-    userId: string,
-    productId: string,
+    card: {
+      userId: string;
+      productId: string;
+      product: { brand: { name: string } };
+    },
     verifiedAt: Date | null,
   ): Promise<OwnershipDto> {
     const claims = await this.prisma.ownershipClaim.findMany({
-      where: { userId, productId },
-      select: {
-        method: true,
-        status: true,
-        rejectionReason: true,
-        reviewedAt: true,
-        createdAt: true,
-      },
+      where: { userId: card.userId, productId: card.productId },
+      select: claimFactsSelect,
     });
-    return summarizeOwnership(claims, verifiedAt);
-  }
-
-  /** Attempt numbers (1-5) for the receipt claims on a page, in one query. */
-  private async receiptAttemptNumbers(rows: ClaimRow[]) {
-    const pairs = rows
-      .filter((row) => row.method === ClaimMethod.RECEIPT)
-      .map((row) => ({ userId: row.userId, productId: row.productId }));
-    if (pairs.length === 0) return new Map<string, number>();
-    const related = await this.prisma.ownershipClaim.findMany({
-      where: { method: ClaimMethod.RECEIPT, OR: pairs },
-      select: {
-        id: true,
-        userId: true,
-        productId: true,
-        method: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-    return this.numberReceipts(related);
-  }
-
-  private numberReceipts(
-    claims: {
-      id: string;
-      userId: string;
-      productId: string;
-      method: ClaimMethod;
-    }[],
-  ) {
-    const counters = new Map<string, number>();
-    const numbers = new Map<string, number>();
-    for (const claim of claims) {
-      if (claim.method !== ClaimMethod.RECEIPT) continue;
-      const key = `${claim.userId}:${claim.productId}`;
-      const next = (counters.get(key) ?? 0) + 1;
-      counters.set(key, next);
-      numbers.set(claim.id, next);
-    }
-    return numbers;
-  }
-
-  private present(row: ClaimRow, receiptAttempt?: number): ClaimDto {
     return {
-      id: row.id,
-      method: row.method,
-      status: row.status,
-      createdAt: row.createdAt,
-      reviewedAt: row.reviewedAt ?? undefined,
-      rejectionReason: row.rejectionReason ?? undefined,
-      reviewedByName: row.reviewedBy?.name,
-      orderId: row.orderId ?? undefined,
-      hasReceipt: Boolean(row.receiptPath),
-      receiptMimeType: row.receiptMimeType ?? undefined,
-      receiptAttempt,
-      user: row.user,
-      product: {
-        id: row.product.id,
-        name: row.product.name,
-        gtin: row.product.gtin,
-        sku: row.product.sku,
-        brandName: row.product.brand.name,
-        imageUrl: row.product.imageUrl ?? undefined,
-      },
+      ...summarizeOwnership(claims, verifiedAt),
+      brandName: card.product.brand.name,
     };
   }
 }

@@ -89,16 +89,14 @@ describe('Catalog admin (e2e)', () => {
 
     it('refuses to delete a brand that still has products', async () => {
       const brand = await createBrand();
-      await http()
-        .post('/products')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          gtin: '0614141000418',
+      await prisma.product.create({
+        data: {
+          gtin: '00614141000418',
           sku: 'SKU-1',
           name: 'Tee',
           brandId: brand.body.id,
-        })
-        .expect(201);
+        },
+      });
 
       await http()
         .delete(`/brands/${brand.body.id}`)
@@ -107,18 +105,30 @@ describe('Catalog admin (e2e)', () => {
     });
   });
 
-  describe('products', () => {
+  /** Makes the admin account an OWNER of the brand, so it can use the portal. */
+  const brandWithOwner = async () => {
+    const brand = await createBrand();
+    const admin = await prisma.user.findUniqueOrThrow({
+      where: { email: 'admin@example.com' },
+    });
+    await prisma.brandMember.create({
+      data: { brandId: brand.body.id, userId: admin.id, role: 'OWNER' },
+    });
+    return brand.body.id;
+  };
+
+  describe('products (brand portal)', () => {
     it('creates, finds by scan, updates and deletes a product', async () => {
-      const brand = await createBrand();
+      const brandId = await brandWithOwner();
+      const base = `/brand/${brandId}/products`;
 
       const created = await http()
-        .post('/products')
+        .post(base)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           gtin: '0614141000418',
           sku: 'SKU-1',
           name: 'Organic Tee',
-          brandId: brand.body.id,
           sustainabilityInfo: {
             carbonScoreGrams: 2100,
             recyclabilityPercent: 80,
@@ -140,7 +150,7 @@ describe('Catalog admin (e2e)', () => {
         });
 
       await http()
-        .patch(`/products/${created.body.id}`)
+        .patch(`${base}/${created.body.id}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           name: 'Organic Tee v2',
@@ -159,53 +169,74 @@ describe('Catalog admin (e2e)', () => {
         });
 
       await http()
-        .delete(`/products/${created.body.id}`)
+        .delete(`${base}/${created.body.id}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(204);
     });
 
+    it('needs a certifier name for verified figures', async () => {
+      const brandId = await brandWithOwner();
+      const res = await http()
+        .post(`/brand/${brandId}/products`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          gtin: '0614141000418',
+          sku: 'SKU-1',
+          name: 'Tee',
+          sustainabilityInfo: {
+            carbonScoreGrams: 1,
+            recyclabilityPercent: 1,
+            verified: true,
+          },
+        })
+        .expect(400);
+      expect(res.body.message).toContain('certifier');
+    });
+
     it('rejects a duplicate GTIN even when written in a different length', async () => {
-      const brand = await createBrand();
-      const body = { sku: 'SKU-1', name: 'Tee', brandId: brand.body.id };
+      const brandId = await brandWithOwner();
+      const body = { sku: 'SKU-1', name: 'Tee' };
       await http()
-        .post('/products')
+        .post(`/brand/${brandId}/products`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ ...body, gtin: '0614141000418' })
         .expect(201);
       await http()
-        .post('/products')
+        .post(`/brand/${brandId}/products`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ ...body, sku: 'SKU-2', gtin: '614141000418' })
         .expect(409);
     });
 
-    it('forbids non-admins from creating products', async () => {
-      const brand = await createBrand();
+    it('hides the portal from non-members and retires admin product edits', async () => {
+      const brandId = await brandWithOwner();
+      await http()
+        .post(`/brand/${brandId}/products`)
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ gtin: '0614141000418', sku: 'SKU-1', name: 'Tee' })
+        .expect(404);
       await http()
         .post('/products')
-        .set('Authorization', `Bearer ${userToken}`)
-        .send({
-          gtin: '0614141000418',
-          sku: 'SKU-1',
-          name: 'Tee',
-          brandId: brand.body.id,
-        })
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ gtin: '0614141000418', sku: 'SKU-1', name: 'Tee', brandId })
         .expect(403);
     });
   });
 
-  describe('CSV import', () => {
+  describe('CSV import (brand portal)', () => {
     const file = Buffer.from(
       [
         'gtin,sku,name,brandName,description,imageUrl,carbonScoreGrams,recyclabilityPercent,verified,certifierName',
-        '0614141000418,SKU-1,Tee,NewBrand,,,2100,80,true,GOTS',
-        '0614141000419,SKU-2,Bad,NewBrand,,,,,,',
+        '0614141000418,SKU-1,Tee,GreenCo,,,2100,80,true,GOTS',
+        '0614141000419,SKU-2,Bad,GreenCo,,,,,,',
+        '4006381333931,SKU-3,Other,OtherCo,,,,,,',
       ].join('\n'),
     );
 
     it('previews without saving on a dry run', async () => {
+      const brandId = await brandWithOwner();
       await http()
-        .post('/products/import?dryRun=true')
+        .post(`/brand/${brandId}/products/import?dryRun=true`)
         .set('Authorization', `Bearer ${adminToken}`)
         .attach('file', file, 'products.csv')
         .expect(200)
@@ -213,17 +244,20 @@ describe('Catalog admin (e2e)', () => {
           expect(body).toMatchObject({
             dryRun: true,
             created: 1,
-            failed: 1,
-            brandsCreated: ['NewBrand'],
+            failed: 2,
+            brandsCreated: [],
           });
-          expect(body.errors[0].row).toBe(3);
+          expect(body.errors.map((e: { row: number }) => e.row)).toEqual([
+            3, 4,
+          ]);
         });
       expect(await prisma.product.count()).toBe(0);
     });
 
-    it('saves the valid rows and creates the new brand', async () => {
+    it('saves the valid rows for this brand only', async () => {
+      const brandId = await brandWithOwner();
       await http()
-        .post('/products/import')
+        .post(`/brand/${brandId}/products/import`)
         .set('Authorization', `Bearer ${adminToken}`)
         .attach('file', file, 'products.csv')
         .expect(200);
@@ -232,28 +266,30 @@ describe('Catalog admin (e2e)', () => {
         where: { gtin: '00614141000418' },
         include: { brand: true, sustainabilityInfo: true },
       });
-      expect(product.brand.name).toBe('NewBrand');
+      expect(product.brand.id).toBe(brandId);
       expect(product.sustainabilityInfo?.certifierName).toBe('GOTS');
+      expect(await prisma.brand.count({ where: { name: 'OtherCo' } })).toBe(0);
     });
 
-    it('rejects a missing file, a non-CSV file, and non-admins', async () => {
+    it('rejects a missing or non-CSV file; the admin import is retired', async () => {
+      const brandId = await brandWithOwner();
       await http()
-        .post('/products/import')
+        .post(`/brand/${brandId}/products/import`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(400);
       await http()
-        .post('/products/import')
+        .post(`/brand/${brandId}/products/import`)
         .set('Authorization', `Bearer ${adminToken}`)
         .attach('file', file, 'products.xlsx')
         .expect(400);
       await http()
         .post('/products/import')
-        .set('Authorization', `Bearer ${userToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('file', file, 'products.csv')
         .expect(403);
     });
 
-    it('serves the template to admins', () =>
+    it('serves the template', () =>
       http()
         .get('/products/import/template')
         .set('Authorization', `Bearer ${adminToken}`)

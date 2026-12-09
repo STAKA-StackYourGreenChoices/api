@@ -1,4 +1,9 @@
-import { ClaimMethod, ClaimStatus } from '../../generated/prisma';
+import {
+  ClaimDecidedBy,
+  ClaimMethod,
+  ClaimStatus,
+  ClaimDisputeStatus,
+} from '../../generated/prisma';
 import { OwnershipStatus } from './dto/ownership.dto';
 import { ClaimFacts, summarizeOwnership } from './ownership-summary';
 
@@ -23,6 +28,46 @@ describe('summarizeOwnership', () => {
       status: OwnershipStatus.UNVERIFIED,
       receiptAttemptsUsed: 0,
       receiptAttemptsLeft: 5,
+      canDispute: false,
+    });
+  });
+
+  it("lets the shopper dispute only a brand's latest rejection, once", () => {
+    const rejected = {
+      method: ClaimMethod.RECEIPT,
+      status: ClaimStatus.REJECTED,
+      rejectionReason: 'Blurry',
+      reviewedAt: new Date(2026, 0, 2),
+      createdAt: new Date(2026, 0, 1),
+    };
+    expect(
+      summarizeOwnership([{ ...rejected, decidedBy: ClaimDecidedBy.BRAND }])
+        .canDispute,
+    ).toBe(true);
+    expect(
+      summarizeOwnership([{ ...rejected, decidedBy: ClaimDecidedBy.ADMIN }])
+        .canDispute,
+    ).toBe(false);
+
+    const disputed = summarizeOwnership([
+      {
+        ...rejected,
+        decidedBy: ClaimDecidedBy.BRAND,
+        dispute: {
+          id: 'd1',
+          status: ClaimDisputeStatus.OPEN,
+          reason: 'Please look again',
+          createdAt: new Date(2026, 0, 3),
+          resolutionReason: null,
+          resolvedAt: null,
+        },
+      },
+    ]);
+    expect(disputed.canDispute).toBe(false);
+    expect(disputed).toMatchObject({
+      status: OwnershipStatus.REJECTED,
+      decidedBy: ClaimDecidedBy.BRAND,
+      dispute: { id: 'd1', status: ClaimDisputeStatus.OPEN },
     });
   });
 

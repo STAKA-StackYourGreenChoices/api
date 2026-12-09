@@ -21,6 +21,7 @@ describe('Ownership claims (e2e)', () => {
   let shopper: { token: string; id: string };
   let admin: { token: string };
   let cardId: string;
+  let brandId: string;
 
   const http = () => request(app.getHttpServer());
   const register = async (email: string) => {
@@ -46,7 +47,7 @@ describe('Ownership claims (e2e)', () => {
     ).id;
   const rejectPending = async () =>
     http()
-      .post(`/claims/${await pendingClaimId()}/reject`)
+      .post(`/brand/${brandId}/claims/${await pendingClaimId()}/reject`)
       .set('Authorization', `Bearer ${admin.token}`)
       .send({ reason: 'Receipt is unreadable' })
       .expect(200);
@@ -81,7 +82,12 @@ describe('Ownership claims (e2e)', () => {
     admin = adminUser;
 
     const brand = await prisma.brand.create({
-      data: { name: 'Terra Threads' },
+      data: { name: 'Terra Threads', status: 'ACTIVE' },
+    });
+    brandId = brand.id;
+    // The admin account doubles as the brand's owner for review.
+    await prisma.brandMember.create({
+      data: { brandId, userId: adminUser.id, role: 'OWNER' },
     });
     await prisma.product.create({
       data: {
@@ -127,7 +133,7 @@ describe('Ownership claims (e2e)', () => {
       });
   });
 
-  it('a receipt goes to the admin queue and approval verifies the card', async () => {
+  it("a receipt goes to the brand's queue and approval verifies the card", async () => {
     await upload()
       .expect(200)
       .expect(({ body }) => {
@@ -139,7 +145,7 @@ describe('Ownership claims (e2e)', () => {
     await upload().expect(409);
 
     const queue = await http()
-      .get('/claims')
+      .get(`/brand/${brandId}/claims`)
       .set('Authorization', `Bearer ${admin.token}`)
       .expect(200);
     expect(queue.body.items).toHaveLength(1);
@@ -159,9 +165,13 @@ describe('Ownership claims (e2e)', () => {
     await http()
       .post(`/claims/${claimId}/approve`)
       .set('Authorization', `Bearer ${admin.token}`)
+      .expect(403);
+    await http()
+      .post(`/brand/${brandId}/claims/${claimId}/approve`)
+      .set('Authorization', `Bearer ${admin.token}`)
       .expect(200);
     await http()
-      .post(`/claims/${claimId}/approve`)
+      .post(`/brand/${brandId}/claims/${claimId}/approve`)
       .set('Authorization', `Bearer ${admin.token}`)
       .expect(409);
 
@@ -225,7 +235,7 @@ describe('Ownership claims (e2e)', () => {
 
     await upload().expect(200);
     await http()
-      .post(`/claims/${await pendingClaimId()}/approve`)
+      .post(`/brand/${brandId}/claims/${await pendingClaimId()}/approve`)
       .set('Authorization', `Bearer ${admin.token}`)
       .expect(200);
 

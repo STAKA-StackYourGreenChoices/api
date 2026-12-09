@@ -2,14 +2,21 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Max,
   Min,
 } from 'class-validator';
-import { ClaimMethod, ClaimStatus } from '../../../generated/prisma';
+import {
+  ClaimDecidedBy,
+  ClaimMethod,
+  ClaimStatus,
+  ClaimDisputeStatus,
+} from '../../../generated/prisma';
 
 export enum OwnershipStatus {
   /** No proof submitted yet. */
@@ -21,6 +28,17 @@ export enum OwnershipStatus {
   /** All receipt attempts are used up; this product can't be verified. */
   BLOCKED = 'BLOCKED',
   VERIFIED = 'VERIFIED',
+}
+
+export class ClaimDisputeDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: ClaimDisputeStatus, enumName: 'ClaimDisputeStatus' })
+  status!: ClaimDisputeStatus;
+  @ApiProperty({ description: "The shopper's message" }) message!: string;
+  @ApiProperty() createdAt!: Date;
+  @ApiPropertyOptional({ description: "STAKA's note when resolved" })
+  resolutionNote?: string;
+  @ApiPropertyOptional() resolvedAt?: Date;
 }
 
 export class OwnershipDto {
@@ -37,6 +55,86 @@ export class OwnershipDto {
   @ApiPropertyOptional() lastRejectionReason?: string;
   @ApiProperty() receiptAttemptsUsed!: number;
   @ApiProperty() receiptAttemptsLeft!: number;
+
+  @ApiPropertyOptional({
+    example: 'Terra Threads',
+    description: 'The brand that checks receipts for this piece',
+  })
+  brandName?: string;
+
+  @ApiPropertyOptional({
+    enum: ClaimDecidedBy,
+    enumName: 'ClaimDecidedBy',
+    description:
+      'Who made the latest decision: SYSTEM (order match), BRAND, or ADMIN (STAKA)',
+  })
+  decidedBy?: ClaimDecidedBy;
+
+  @ApiPropertyOptional({
+    type: () => ClaimDisputeDto,
+    description: 'The request to STAKA about the latest rejection, if any',
+  })
+  dispute?: ClaimDisputeDto;
+
+  @ApiProperty({
+    description:
+      "True when the brand rejected the latest receipt and the shopper hasn't asked STAKA to look again yet",
+  })
+  canDispute!: boolean;
+}
+
+export class DisputeInputDto {
+  @ApiProperty({
+    example: 'The receipt shows the tee on line 3, under its shop code.',
+    minLength: 10,
+    maxLength: 1000,
+  })
+  @IsString()
+  @Length(10, 1000)
+  message!: string;
+}
+
+export enum ClaimDecision {
+  APPROVE = 'APPROVE',
+  REJECT = 'REJECT',
+}
+
+export class OverrideClaimDto {
+  @ApiProperty({ enum: ClaimDecision, enumName: 'ClaimDecision' })
+  @IsEnum(ClaimDecision)
+  decision!: ClaimDecision;
+
+  @ApiProperty({
+    minLength: 3,
+    maxLength: 500,
+    description:
+      'Why STAKA overrules. On REJECT it is shown to the shopper; always kept in the audit log.',
+  })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export enum DisputeOutcome {
+  /** The brand was right; the rejection stands. */
+  UPHOLD = 'UPHOLD',
+  /** The brand was wrong; the piece is verified. */
+  OVERTURN = 'OVERTURN',
+}
+
+export class ResolveDisputeDto {
+  @ApiProperty({ enum: DisputeOutcome, enumName: 'DisputeOutcome' })
+  @IsEnum(DisputeOutcome)
+  outcome!: DisputeOutcome;
+
+  @ApiProperty({
+    minLength: 3,
+    maxLength: 500,
+    description: 'Shown to the shopper and the brand',
+  })
+  @IsString()
+  @Length(3, 500)
+  note!: string;
 }
 
 export class RejectClaimDto {
@@ -54,6 +152,65 @@ export class ClaimQueryDto {
   @IsOptional()
   @IsEnum(ClaimStatus)
   status: ClaimStatus = ClaimStatus.PENDING;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Admins: one brand only',
+  })
+  @IsOptional()
+  @IsUUID()
+  brandId?: string;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 20;
+}
+
+export class BrandClaimQueryDto {
+  @ApiPropertyOptional({
+    enum: ClaimStatus,
+    description: 'Leave out for every claim, pending first',
+  })
+  @IsOptional()
+  @IsEnum(ClaimStatus)
+  status?: ClaimStatus;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 20;
+}
+
+export class DisputeQueryDto {
+  @ApiPropertyOptional({
+    enum: ClaimDisputeStatus,
+    enumName: 'ClaimDisputeStatus',
+    default: ClaimDisputeStatus.OPEN,
+  })
+  @IsOptional()
+  @IsIn(Object.values(ClaimDisputeStatus))
+  status: ClaimDisputeStatus = ClaimDisputeStatus.OPEN;
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
@@ -74,7 +231,10 @@ export class ClaimQueryDto {
 export class ClaimUserDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
-  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiPropertyOptional({
+    description: 'Shown to STAKA admins only, never to brands',
+  })
+  email?: string;
 }
 
 export class ClaimProductDto {
@@ -84,6 +244,12 @@ export class ClaimProductDto {
   @ApiProperty() sku!: string;
   @ApiProperty() brandName!: string;
   @ApiPropertyOptional() imageUrl?: string;
+  @ApiPropertyOptional({
+    example: 'M',
+    description: "Size on the shopper's card",
+  })
+  size?: string;
+  @ApiPropertyOptional({ example: 'Forest green' }) colour?: string;
 }
 
 export class ClaimDto {
@@ -103,6 +269,11 @@ export class ClaimDto {
   receiptAttempt?: number;
   @ApiProperty({ type: () => ClaimUserDto }) user!: ClaimUserDto;
   @ApiProperty({ type: () => ClaimProductDto }) product!: ClaimProductDto;
+  @ApiPropertyOptional({ format: 'uuid' }) brandId?: string;
+  @ApiPropertyOptional({ enum: ClaimDecidedBy, enumName: 'ClaimDecidedBy' })
+  decidedBy?: ClaimDecidedBy;
+  @ApiPropertyOptional({ type: () => ClaimDisputeDto })
+  dispute?: ClaimDisputeDto;
 }
 
 export class ClaimPageDto {
@@ -128,4 +299,20 @@ export class SignedLinkDto {
   url!: string;
 
   @ApiProperty() expiresAt!: Date;
+}
+
+export class DisputeDto extends ClaimDisputeDto {
+  @ApiPropertyOptional() resolvedByName?: string;
+  @ApiProperty({
+    type: () => ClaimDto,
+    description: 'The rejected claim, with the brand reason',
+  })
+  claim!: ClaimDto;
+}
+
+export class DisputePageDto {
+  @ApiProperty({ type: [DisputeDto] }) items!: DisputeDto[];
+  @ApiProperty() total!: number;
+  @ApiProperty() page!: number;
+  @ApiProperty() limit!: number;
 }

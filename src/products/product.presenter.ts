@@ -57,6 +57,7 @@ export function presentProduct(product: ProductWithRelations): ProductDto {
       description: product.brand.description ?? undefined,
       logoUrl: product.brand.logoUrl ?? undefined,
     },
+    hidden: product.hidden,
     variants: product.variants.map(presentVariant),
     sustainabilityInfo: info
       ? {
@@ -65,6 +66,7 @@ export function presentProduct(product: ProductWithRelations): ProductDto {
           verified: info.verified,
           verifiedAt: info.verifiedAt ?? undefined,
           certifierName: info.certifierName ?? undefined,
+          hasCertificate: Boolean(info.certificatePath),
         }
       : undefined,
     createdAt: product.createdAt,
