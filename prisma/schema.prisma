@@ -92,6 +92,7 @@ model User {
   refreshTokens          RefreshToken[]
   ownershipClaims        OwnershipClaim[]      @relation("ClaimOwner")
   reviewedClaims         OwnershipClaim[]      @relation("ClaimReviewer")
+  wardrobeShare          WardrobeShare?
 }
 
 model RefreshToken {
@@ -345,6 +346,8 @@ model DigitalCard {
   user                User            @relation(fields: [userId], references: [id])
   // Set when an ownership claim for this user and product is approved.
   ownershipVerifiedAt DateTime?
+  /// Whether this piece appears in the owner's public wardrobe (when verified).
+  showInWardrobe      Boolean         @default(true)
   shareLink           ShareLink?
   createdAt           DateTime        @default(now())
 
@@ -524,4 +527,16 @@ model OtpChallenge {
   @@index([phone, purpose, createdAt])
   @@index([userId])
   @@index([expiresAt])
+}
+
+/// A public link to a shopper's whole wardrobe of verified pieces. One per
+/// user; stopping keeps the row so the old slug stays dead, and sharing
+/// again issues a new slug (same rule as tag links).
+model WardrobeShare {
+  id        String    @id @default(uuid())
+  slug      String    @unique
+  userId    String    @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
 }

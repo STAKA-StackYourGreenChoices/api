@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Res,
 } from '@nestjs/common';
@@ -21,7 +22,10 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { RequestUser } from '../auth/request-user';
 import { DigitalCardsService } from './digital-cards.service';
-import { CreateDigitalCardDto } from './dto/create-digital-card.dto';
+import {
+  CreateDigitalCardDto,
+  UpdateDigitalCardDto,
+} from './dto/create-digital-card.dto';
 import { DigitalCardDto } from './dto/digital-card.dto';
 
 @ApiTags('digital-cards')
@@ -68,5 +72,16 @@ export class DigitalCardsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.digitalCards.findOne(id, user);
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ type: DigitalCardDto })
+  @ApiNotFoundResponse()
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+    @Body() dto: UpdateDigitalCardDto,
+  ) {
+    return this.digitalCards.update(id, user, dto);
   }
 }

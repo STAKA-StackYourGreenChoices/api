@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ClaimMethod } from '../../generated/prisma';
-import { ProductDto } from '../products/dto/product.dto';
+import { ProductDto, ProductVariantDto } from '../products/dto/product.dto';
 
 export class ShareLinkDto {
   @ApiProperty({
@@ -20,4 +20,16 @@ export class PublicTagDto {
   @ApiProperty() verifiedAt!: Date;
   @ApiPropertyOptional({ enum: ClaimMethod }) verifiedBy?: ClaimMethod;
   @ApiProperty() sharedAt!: Date;
+
+  @ApiPropertyOptional({
+    type: () => ProductVariantDto,
+    description: 'The size/colour the owner has',
+  })
+  variant?: ProductVariantDto;
+
+  @ApiPropertyOptional({
+    example: 'https://terra.example',
+    description: "The brand's website, for a “Shop” link",
+  })
+  brandUrl?: string;
 }

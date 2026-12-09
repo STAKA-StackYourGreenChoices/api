@@ -8,7 +8,13 @@ import { ClaimStatus } from '../../generated/prisma';
 import { RequestUser } from '../auth/request-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { PointsService } from '../points/points.service';
-import { presentProduct, productInclude } from '../products/product.presenter';
+import {
+  presentProduct,
+  presentVariant,
+  productInclude,
+  variantInclude,
+} from '../products/product.presenter';
+import { firstName } from './share-channels';
 import { PublicTagDto, ShareLinkDto } from './sharing.dto';
 
 const SLUG_ALPHABET =
@@ -96,6 +102,7 @@ export class SharingService {
         card: {
           include: {
             product: { include: productInclude },
+            variant: { include: variantInclude },
             user: { select: { name: true, deletedAt: true } },
           },
         },
@@ -107,7 +114,8 @@ export class SharingService {
       link.revokedAt ||
       !card ||
       !card.ownershipVerifiedAt ||
-      card.user.deletedAt
+      card.user.deletedAt ||
+      card.product.hidden
     ) {
       throw new NotFoundException('This tag is not shared');
     }
@@ -124,10 +132,12 @@ export class SharingService {
     return {
       slug: link.slug,
       product: presentProduct(card.product),
-      ownerFirstName: card.user.name.trim().split(/\s+/)[0] || 'A STAKA member',
+      ownerFirstName: firstName(card.user.name),
       verifiedAt: card.ownershipVerifiedAt,
       verifiedBy: approved?.method,
       sharedAt: link.createdAt,
+      variant: card.variant ? presentVariant(card.variant) : undefined,
+      brandUrl: card.product.brand.websiteUrl ?? undefined,
     };
   }
 }
