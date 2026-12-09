@@ -58,6 +58,7 @@ enum ProductCategory {
 
 model User {
   pointsBalance          Int                   @default(0)
+  redemptions            Redemption[]
   pointsEntries          PointsEntry[]
   devices                DeviceToken[]
   notifications          Notification[]
@@ -155,6 +156,7 @@ model Brand {
   invites                  BrandInvite[]
   auditLogs                AuditLog[]
   ownershipClaims          OwnershipClaim[]
+  rewards                  Reward[]
   updatedAt                DateTime         @default(now()) @updatedAt
 
   @@index([status, createdAt])
@@ -587,4 +589,84 @@ model ReceiptAnalysis {
 
   @@index([fileHash])
   @@index([status, createdAt])
+}
+
+enum RewardStatus {
+  /// Being set up; shoppers can't see it.
+  DRAFT
+  ACTIVE
+  PAUSED
+  /// Finished; kept for redemption history.
+  ARCHIVED
+}
+
+enum VoucherStatus {
+  AVAILABLE
+  REDEEMED
+  EXPIRED
+}
+
+/// Something a shopper can exchange points for, backed by brand voucher codes.
+model Reward {
+  id             String        @id @default(uuid())
+  brandId        String
+  brand          Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  imageUrl       String?
+  terms          String?
+  pointsCost     Int
+  status         RewardStatus  @default(DRAFT)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  /// How many times one shopper may redeem it.
+  maxPerUser     Int           @default(1)
+  /// Switched off by a STAKA admin; the brand can't turn it back on.
+  disabledAt     DateTime?
+  disabledReason String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  codes          VoucherCode[]
+  redemptions    Redemption[]
+
+  @@index([brandId, status])
+  @@index([status, createdAt])
+}
+
+/// One brand voucher code. The code itself is encrypted at rest (AES-256-GCM).
+model VoucherCode {
+  id            String        @id @default(uuid())
+  rewardId      String
+  reward        Reward        @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  codeEncrypted String
+  /// HMAC of the code, to refuse duplicates without decrypting.
+  codeHash      String
+  /// Last 4 characters, for support conversations.
+  last4         String
+  expiresAt     DateTime?
+  status        VoucherStatus @default(AVAILABLE)
+  redemption    Redemption?
+  createdAt     DateTime      @default(now())
+
+  @@unique([rewardId, codeHash])
+  @@index([rewardId, status])
+  @@index([status, expiresAt])
+}
+
+model Redemption {
+  id             String      @id @default(uuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rewardId       String
+  reward         Reward      @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  voucherCodeId  String      @unique
+  voucherCode    VoucherCode @relation(fields: [voucherCodeId], references: [id], onDelete: Cascade)
+  pointsSpent    Int
+  /// The client's Idempotency-Key: the same key never redeems twice.
+  idempotencyKey String
+  createdAt      DateTime    @default(now())
+
+  @@unique([userId, idempotencyKey])
+  @@index([rewardId, createdAt])
+  @@index([userId, createdAt])
 }

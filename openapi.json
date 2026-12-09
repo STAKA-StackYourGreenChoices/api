@@ -15,6 +15,527 @@
         ]
       }
     },
+    "/rewards": {
+      "get": {
+        "operationId": "RewardsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Active rewards from active brands, cheapest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RewardDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rewards"
+        ]
+      }
+    },
+    "/rewards/{id}": {
+      "get": {
+        "operationId": "RewardsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "rewards"
+        ]
+      }
+    },
+    "/rewards/{id}/redeem": {
+      "post": {
+        "operationId": "RewardsController_redeem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new random value (e.g. a UUID) per redemption attempt; retries reuse it",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The same Idempotency-Key was used before: the first result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Redeemed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "Out of stock, already redeemed, or key used for another reward"
+          },
+          "422": {
+            "description": "Not enough points"
+          }
+        },
+        "tags": [
+          "rewards"
+        ]
+      }
+    },
+    "/me/redemptions": {
+      "get": {
+        "operationId": "RewardsController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RedemptionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "rewards"
+        ]
+      }
+    },
+    "/brand/{brandId}/rewards": {
+      "get": {
+        "operationId": "BrandRewardsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManagedRewardDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand pending, rejected, or suspended (writes)"
+          },
+          "404": {
+            "description": "Not a member of this brand, or no such reward"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      },
+      "post": {
+        "operationId": "BrandRewardsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRewardDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand pending, rejected, or suspended (writes)"
+          },
+          "404": {
+            "description": "Not a member of this brand, or no such reward"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/rewards/{id}": {
+      "get": {
+        "operationId": "BrandRewardsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRewardDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand pending, rejected, or suspended (writes)"
+          },
+          "404": {
+            "description": "Not a member of this brand, or no such reward"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      },
+      "patch": {
+        "operationId": "BrandRewardsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRewardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRewardDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAKA switched the reward off"
+          },
+          "404": {
+            "description": "Not a member of this brand, or no such reward"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      },
+      "delete": {
+        "operationId": "BrandRewardsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted, or archived when it has been redeemed"
+          },
+          "403": {
+            "description": "Brand pending, rejected, or suspended (writes)"
+          },
+          "404": {
+            "description": "Not a member of this brand, or no such reward"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/rewards/{id}/codes": {
+      "post": {
+        "operationId": "BrandRewardsController_uploadCodes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "CSV with a \"code\" column and an optional \"expires_at\"",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeUploadReportDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand pending, rejected, or suspended (writes)"
+          },
+          "404": {
+            "description": "Not a member of this brand, or no such reward"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/brand/{brandId}/rewards/{id}/stats": {
+      "get": {
+        "operationId": "BrandRewardsController_stats",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardStatsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brand pending, rejected, or suspended (writes)"
+          },
+          "404": {
+            "description": "Not a member of this brand, or no such reward"
+          }
+        },
+        "tags": [
+          "brand portal"
+        ]
+      }
+    },
+    "/admin/rewards": {
+      "get": {
+        "operationId": "AdminRewardsController_list",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RewardStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManagedRewardDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/rewards/{id}/deactivate": {
+      "post": {
+        "operationId": "AdminRewardsController_deactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeactivateRewardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hidden from shoppers; the brand cannot switch it back on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRewardDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/rewards/{id}/reactivate": {
+      "post": {
+        "operationId": "AdminRewardsController_reactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRewardDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthController_check",
@@ -4568,6 +5089,412 @@
       }
     },
     "schemas": {
+      "RewardBrandDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "websiteUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "RewardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "pointsCost": {
+            "type": "number"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maxPerUser": {
+            "type": "number"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/RewardBrandDto"
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "At least one unexpired code is left"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "pointsCost",
+          "maxPerUser",
+          "brand",
+          "inStock"
+        ]
+      },
+      "RedemptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reward": {
+            "$ref": "#/components/schemas/RewardDto"
+          },
+          "code": {
+            "type": "string",
+            "example": "TERRA-500-X9K2",
+            "description": "The voucher code"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "pointsSpent": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "balance": {
+            "type": "number",
+            "description": "Your balance after this redemption"
+          }
+        },
+        "required": [
+          "id",
+          "reward",
+          "code",
+          "pointsSpent",
+          "createdAt",
+          "balance"
+        ]
+      },
+      "RewardStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "ACTIVE",
+          "PAUSED",
+          "ARCHIVED"
+        ]
+      },
+      "RewardStockDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "available": {
+            "type": "number"
+          },
+          "redeemed": {
+            "type": "number"
+          },
+          "expired": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "available",
+          "redeemed",
+          "expired"
+        ]
+      },
+      "ManagedRewardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "pointsCost": {
+            "type": "number"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maxPerUser": {
+            "type": "number"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/RewardBrandDto"
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "At least one unexpired code is left"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RewardStatus"
+              }
+            ]
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Set when STAKA switched it off"
+          },
+          "disabledReason": {
+            "type": "string"
+          },
+          "stock": {
+            "$ref": "#/components/schemas/RewardStockDto"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "pointsCost",
+          "maxPerUser",
+          "brand",
+          "inStock",
+          "status",
+          "stock",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "RewardInputDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "₹500 off your next order",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": "https://example.com/reward.jpg"
+          },
+          "terms": {
+            "type": "string",
+            "maxLength": 2000,
+            "example": "Valid on orders over ₹1,500 at terra.example"
+          },
+          "pointsCost": {
+            "type": "number",
+            "example": 500,
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "status": {
+            "default": "DRAFT",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RewardStatus"
+              }
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maxPerUser": {
+            "type": "number",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "title",
+          "pointsCost"
+        ]
+      },
+      "UpdateRewardDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "₹500 off your next order",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": "https://example.com/reward.jpg"
+          },
+          "terms": {
+            "type": "string",
+            "maxLength": 2000,
+            "example": "Valid on orders over ₹1,500 at terra.example"
+          },
+          "pointsCost": {
+            "type": "number",
+            "example": 500,
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "status": {
+            "default": "DRAFT",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RewardStatus"
+              }
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maxPerUser": {
+            "type": "number",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "CodeUploadErrorDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "Line in the file (the header is line 1)"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "message"
+        ]
+      },
+      "CodeUploadReportDto": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "number"
+          },
+          "duplicates": {
+            "type": "number",
+            "description": "Codes already on this reward, skipped"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeUploadErrorDto"
+            }
+          }
+        },
+        "required": [
+          "added",
+          "duplicates",
+          "errors"
+        ]
+      },
+      "RewardStatsDto": {
+        "type": "object",
+        "properties": {
+          "stock": {
+            "$ref": "#/components/schemas/RewardStockDto"
+          },
+          "redemptions": {
+            "type": "number"
+          },
+          "redemptionsLast30Days": {
+            "type": "number"
+          },
+          "pointsSpent": {
+            "type": "number"
+          },
+          "uniqueShoppers": {
+            "type": "number",
+            "description": "Different shoppers who redeemed it"
+          }
+        },
+        "required": [
+          "stock",
+          "redemptions",
+          "redemptionsLast30Days",
+          "pointsSpent",
+          "uniqueShoppers"
+        ]
+      },
+      "DeactivateRewardDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "OrderItemDto": {
         "type": "object",
         "properties": {
